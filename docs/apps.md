@@ -1,12 +1,12 @@
 # Tools — Calendar, Link Dock, Gallery, Week
 
-Tool tiles sit to the right of the four deck cards (T1, T2). They are not deck
+Tool tiles sit to the right of the four deck cards (T1–T4). They are not deck
 faces: clicking one docks the deck into rail slot L4, exactly like opening a
 face, and mounts the tool's app in the main area. Close / Esc unmounts it.
 
 | tile | id | code | data |
 |---|---|---|---|
-| T1 Calendar | `calendar` | `js/apps/calendar.js` | `data/schedule.json` |
+| T1 Calendar | `calendar` | `js/apps/calendar.js` | none here — frames the `_calendar_` repo's Pages site |
 | T2 Link Dock | `linkdock` | `js/apps/linkdock.js` | `data/links.json` |
 | T3 Gallery | `gallery` | `js/apps/gallery.js` | `data/gallery.json` + `assets/gallery/` |
 | T4 Week | `planner` | `js/apps/planner.js` | `data/planner.json` (+ course catalog in `data/gallery.json`) |
@@ -31,45 +31,24 @@ register it in `js/apps/index.js`, add an entry to `CFG.tools`, rebuild
 
 ---
 
-## Calendar — `data/schedule.json`
+## Calendar — framed from the `_calendar_` repo
 
-```jsonc
-{
-  "meta": { "title": "Fall 2026", "updated": "2026-10-27" },
+The deadline calendar is its own repo
+([N-Herling-Mk1/_calendar_](https://github.com/N-Herling-Mk1/_calendar_)) with its
+own `data.json`, served by GitHub Pages at
+`https://n-herling-mk1.github.io/_calendar_/`. T1 frames that page in the main
+area; both URLs are on the `calendar` entry in `CFG.tools`. (This replaced the
+earlier month grid over `data/schedule.json`, removed Nov 2026.)
 
-  "categories": {                        // key -> legend label + colour
-    "class": { "label": "Class", "color": "#00e5ff" }
-  },
-
-  "recurring": [                         // weekly repeats
-    {
-      "title": "CHEM 181 lecture",
-      "days": ["Mo", "We", "Fr"],        // Su Mo Tu We Th Fr Sa
-      "start": "09:00", "end": "09:50",  // 24h HH:MM; omit both = all day; start only = a point in time
-      "from": "2026-08-24", "until": "2026-12-10",
-      "location": "Commons 105",
-      "category": "class",
-      "except": ["2026-11-11"]           // skipped dates (holidays, cancellations)
-    }
-  ],
-
-  "events": [                            // one-offs
-    { "title": "INFO 579 Project 2 due", "date": "2026-11-08", "start": "23:59", "category": "deadline" },
-    { "title": "Thanksgiving — no classes", "date": "2026-11-26", "endDate": "2026-11-27", "category": "holiday" }
-  ]
-}
-```
-
-Optional on any entry: `location`, `notes`, `url`, `category`.
-
-- Status bar walks fetch → parse → validate → render. A bad entry is skipped and
-  listed under an amber **N warnings** button (and the console); it never takes
-  the page down.
-- Each entry is its own row in a day cell. Cells are fixed-height and scroll;
-  they never grow.
-- Click a day for detail. `←` / `→` change month, `T` jumps to today.
-- Legend chips hide/show a category (remembered per browser).
-- Only the visible six weeks are expanded, so long `from`/`until` ranges cost nothing.
+- Bar: **RELOAD** (cache-busted), **REPO ↗**, **OPEN IN NEW TAB ↗** (full page).
+- Status line probes the calendar's `data.json` (Pages serves it with
+  `Access-Control-Allow-Origin: *`): item / open / 7-day counts and the next due
+  item, or a clear 404 if Pages is not enabled on that repo.
+- Updating it is a push to `_calendar_` — nothing to rebuild here.
+- Check-offs made inside the frame are a browser draft on the github.io origin
+  (partitioned from the new-tab copy). The real record is that repo's
+  `data.json`, edited via its `serve.py` and committed.
+- Deep link unchanged: `nathanherling.com/#calendar`.
 
 ## Link Dock — `data/links.json`
 

@@ -300,7 +300,15 @@
        in data/ and is edited in the repo — see docs/apps.md. The id doubles as
        the URL hash, so nathanherling.com/#calendar opens straight to it. */
     tools: [
-      { id: "calendar", label: "Calendar", glyph: "calendar", blurb: "Schedule from data/schedule.json" },
+      /* Framed from its own repo's GitHub Pages deploy — see js/apps/calendar.js */
+      {
+        id: "calendar",
+        label: "Calendar",
+        glyph: "calendar",
+        blurb: "Deadlines (_calendar_ repo)",
+        url: "https://n-herling-mk1.github.io/_calendar_/",
+        repo: "https://github.com/N-Herling-Mk1/_calendar_"
+      },
       { id: "linkdock", label: "Link Dock", glyph: "link", blurb: "Drop a URL, pull its icon" },
       { id: "gallery", label: "Gallery", glyph: "image", blurb: "Screenshots from data/gallery.json" },
       { id: "planner", label: "Week", glyph: "week", blurb: "Weekly class planner" }
@@ -3021,9 +3029,7 @@
   // js/apps/calendar.js
   var calendar_exports = {};
   __export(calendar_exports, {
-    mount: () => mount,
-    normalize: () => normalize,
-    occurrences: () => occurrences
+    mount: () => mount
   });
 
   // js/apps/ui.js
@@ -3113,303 +3119,98 @@
   };
 
   // js/apps/calendar.js
-  var SOURCE = "data/schedule.json";
-  var DOW = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-  var DOW_LABEL = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
-  var MONTHS = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December"
-  ];
-  var WEEK_START = 0;
-  var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-  var TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-  function parseDate(s) {
-    const [y, m, d] = s.split("-").map(Number);
-    const dt = new Date(y, m - 1, d);
-    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d ? dt : null;
+  var TIMEOUT_MS = 12e3;
+  function conf() {
+    const t = (CFG.tools || []).find((x) => x.id === "calendar") || {};
+    const url2 = t.url || "https://n-herling-mk1.github.io/_calendar_/";
+    return {
+      url: url2.endsWith("/") ? url2 : url2 + "/",
+      repo: t.repo || "https://github.com/N-Herling-Mk1/_calendar_"
+    };
   }
   var pad = (n) => String(n).padStart(2, "0");
-  var keyOf = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
-  var addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
-  function fmtTime(t) {
-    if (!t) return "";
-    let [hh, mm] = t.split(":").map(Number);
-    const ap = hh >= 12 ? "p" : "a";
-    hh = hh % 12 || 12;
-    return mm ? hh + ":" + pad(mm) + ap : hh + ap;
-  }
-  function rangeOf(e, sep = "\u2013") {
-    if (!e.start) return "all day";
-    if (!e.end || e.end === e.start) return fmtTime(e.start);
-    return fmtTime(e.start) + sep + fmtTime(e.end);
-  }
-  function normalize(data) {
-    const warn = [];
-    const cats = data && typeof data.categories === "object" && data.categories || {};
-    const common = (e, where) => {
-      if (!e.title) warn.push(where + ': missing "title"');
-      for (const f of ["start", "end"]) {
-        if (e[f] && !TIME_RE.test(e[f])) warn.push(where + ": " + f + ' "' + e[f] + '" is not HH:MM (24h)');
-      }
-      if (e.start && e.end && e.end < e.start) warn.push(where + ": end is before start");
-      if (e.category && !cats[e.category]) warn.push(where + ': unknown category "' + e.category + '"');
-    };
-    const recurring = [];
-    (Array.isArray(data.recurring) ? data.recurring : []).forEach((r, i) => {
-      const where = "recurring[" + i + '] "' + (r.title || "?") + '"';
-      common(r, where);
-      const from = DATE_RE.test(r.from || "") ? parseDate(r.from) : null;
-      const until = DATE_RE.test(r.until || "") ? parseDate(r.until) : null;
-      if (!from || !until) {
-        warn.push(where + ': needs valid "from" and "until" (YYYY-MM-DD) \u2014 skipped');
-        return;
-      }
-      if (until < from) {
-        warn.push(where + ': "until" is before "from" \u2014 skipped');
-        return;
-      }
-      const days = (r.days || []).map((d) => DOW.indexOf(d));
-      if (!days.length || days.includes(-1)) {
-        warn.push(where + ': "days" must use ' + DOW.join(", ") + " \u2014 skipped");
-        return;
-      }
-      const except = /* @__PURE__ */ new Set();
-      (r.except || []).forEach((x) => {
-        if (DATE_RE.test(x) && parseDate(x)) except.add(x);
-        else warn.push(where + ': bad except date "' + x + '"');
-      });
-      recurring.push(Object.assign({}, r, { _from: from, _until: until, _days: new Set(days), _except: except }));
-    });
-    const events = [];
-    (Array.isArray(data.events) ? data.events : []).forEach((e, i) => {
-      const where = "events[" + i + '] "' + (e.title || "?") + '"';
-      common(e, where);
-      const d = DATE_RE.test(e.date || "") ? parseDate(e.date) : null;
-      if (!d) {
-        warn.push(where + ': needs valid "date" (YYYY-MM-DD) \u2014 skipped');
-        return;
-      }
-      let end = d;
-      if (e.endDate) {
-        const ed = DATE_RE.test(e.endDate) ? parseDate(e.endDate) : null;
-        if (!ed || ed < d) warn.push(where + ': bad "endDate" \u2014 treated as single day');
-        else end = ed;
-      }
-      events.push(Object.assign({}, e, { _date: d, _end: end }));
-    });
-    return { meta: data.meta || {}, categories: cats, recurring, events, warnings: warn };
-  }
-  function occurrences(sched, hidden, start2, end) {
-    const map = /* @__PURE__ */ new Map();
-    const push = (d, ev) => {
-      const k = keyOf(d);
-      if (!map.has(k)) map.set(k, []);
-      map.get(k).push(ev);
-    };
-    for (const r of sched.recurring) {
-      if (hidden.has(r.category)) continue;
-      const stop2 = r._until < end ? r._until : end;
-      for (let d = r._from > start2 ? r._from : start2; d <= stop2; d = addDays(d, 1)) {
-        if (r._days.has(d.getDay()) && !r._except.has(keyOf(d))) push(d, r);
-      }
-    }
-    for (const e of sched.events) {
-      if (hidden.has(e.category)) continue;
-      const stop2 = e._end < end ? e._end : end;
-      for (let d = e._date > start2 ? e._date : start2; d <= stop2; d = addDays(d, 1)) push(d, e);
-    }
-    for (const list of map.values()) {
-      list.sort((a, b) => (a.start || "").localeCompare(b.start || "") || (a.title || "").localeCompare(b.title || ""));
-    }
-    return map;
-  }
+  var todayKey = () => {
+    const d = /* @__PURE__ */ new Date();
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  };
   function mount(root) {
-    const today = /* @__PURE__ */ new Date();
-    const st = {
-      year: today.getFullYear(),
-      month: today.getMonth(),
-      selected: keyOf(today),
-      sched: { categories: {}, recurring: [], events: [], meta: {} },
-      hidden: new Set(store.get("nh-cal-hidden", []))
+    const { url: url2, repo } = conf();
+    const st = statusBar();
+    let timer = null, dead = false;
+    const frame8 = h("iframe.dl-frame", {
+      title: "End-of-term deadline calendar",
+      src: "about:blank",
+      loading: "eager",
+      referrerpolicy: "no-referrer"
+    });
+    const reload = () => {
+      st.set("loading " + url2.replace(/^https?:\/\//, "") + " \u2026", "info", 15);
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!dead) st.set("still loading after " + TIMEOUT_MS / 1e3 + " s \u2014 is GitHub Pages enabled on the _calendar_ repo?", "warn", 60);
+      }, TIMEOUT_MS);
+      frame8.src = url2 + "?v=" + Date.now();
+      probe2();
     };
-    const status = statusBar();
-    const title = h("h3.cal-month", { text: "\u2014" });
-    const warnBtn = h("button.app-btn.warn", { type: "button", hidden: true });
-    const warnList = h("pre.app-warnings", { hidden: true });
-    const dow = h("div.cal-dow");
-    const grid = h("div.cal-grid");
-    const legend = h("div.cal-legend");
-    const detailDate = h("h4.cal-detail-date", { text: "Select a day" });
-    const detailList = h("ol.cal-detail-list");
-    const picker = jsonPicker("LOAD JSON", (data, name) => apply(data, name), (msg) => status.set(msg, "err"));
-    picker.hidden = true;
-    const nav = (label, tip, fn) => h("button.app-btn", { type: "button", title: tip, onclick: fn, text: label });
+    frame8.addEventListener("load", () => {
+      if (dead || frame8.src === "about:blank") return;
+      clearTimeout(timer);
+      if (!st.el.dataset.kind || st.el.dataset.kind === "info") st.set("calendar loaded", "ok", 100);
+    });
+    async function probe2() {
+      let res;
+      try {
+        res = await fetch(url2 + "data.json", { cache: "no-store" });
+      } catch (e) {
+        if (!dead) st.set("could not reach " + url2 + " (" + e.message + ") \u2014 frame may still load", "warn", 40);
+        return;
+      }
+      if (dead) return;
+      if (res.status === 404) {
+        st.set("404 at " + url2 + " \u2014 enable GitHub Pages on the _calendar_ repo (Settings \u2192 Pages \u2192 main / root)", "err");
+        return;
+      }
+      if (!res.ok) {
+        st.set(url2 + "data.json: HTTP " + res.status, "warn", 40);
+        return;
+      }
+      try {
+        const d = await res.json();
+        const items = Array.isArray(d.items) ? d.items : [];
+        const open3 = items.filter((i) => !i.done);
+        const t = todayKey();
+        const week = open3.filter((i) => i.date && i.date >= t && i.date <= addDaysKey(t, 7)).length;
+        const next = open3.filter((i) => i.date && i.date >= t).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")))[0];
+        st.set(items.length + " items \xB7 " + open3.length + " open \xB7 " + week + " due in 7 days" + (next ? " \xB7 next: " + next.date.slice(5) + " " + (next.course || "") + " " + (next.title || "") : "") + " \u2014 check-offs made in here stay in this browser; commit data.json to change it for real", "ok", 100);
+      } catch (e) {
+        st.set("data.json is not valid JSON: " + e.message, "warn", 40);
+      }
+    }
+    function addDaysKey(k, n) {
+      const [y, m, d] = k.split("-").map(Number);
+      const x = new Date(y, m - 1, d + n);
+      return x.getFullYear() + "-" + pad(x.getMonth() + 1) + "-" + pad(x.getDate());
+    }
     const bar = h(
       "div.app-bar",
       null,
-      title,
+      h("h3", { text: "Fall 2026 \u2014 deadlines" }),
       h(
         "div.app-actions",
         null,
-        picker,
-        nav("\u25C0", "Previous month (\u2190)", () => go(-1)),
-        nav("TODAY", "Jump to today (T)", goToday),
-        nav("\u25B6", "Next month (\u2192)", () => go(1))
+        h("button.app-btn", { type: "button", title: "Reload the embedded calendar", onclick: reload }, "Reload"),
+        h("a.app-btn", { href: repo, target: "_blank", rel: "noopener", title: repo }, "Repo \u2197"),
+        h("a.app-btn.dl-open", { href: url2, target: "_blank", rel: "noopener", title: "Open the calendar full-page in a new tab" }, "Open in new tab \u2197")
       )
     );
-    for (let i = 0; i < 7; i++) dow.append(h("div", { text: DOW_LABEL[(i + WEEK_START) % 7] }));
-    root.append(h(
-      "div.app.app-calendar",
-      null,
-      bar,
-      h("div.app-statusrow", null, status.el, warnBtn),
-      warnList,
-      h(
-        "div.cal-layout",
-        null,
-        h("section.cal-month-wrap", null, dow, grid, legend),
-        h("aside.cal-detail", null, detailDate, detailList)
-      )
-    ));
-    warnBtn.addEventListener("click", () => {
-      warnList.hidden = !warnList.hidden;
-    });
-    const colorOf = (e) => (st.sched.categories[e.category] || {}).color || "var(--cyan)";
-    function renderLegend() {
-      legend.replaceChildren();
-      for (const [key2, c] of Object.entries(st.sched.categories)) {
-        legend.append(h("button.cal-chip" + (st.hidden.has(key2) ? ".off" : ""), {
-          type: "button",
-          title: "Show / hide",
-          "--c": c.color,
-          text: c.label || key2,
-          onclick: () => {
-            st.hidden.has(key2) ? st.hidden.delete(key2) : st.hidden.add(key2);
-            store.set("nh-cal-hidden", [...st.hidden]);
-            renderLegend();
-            render();
-          }
-        }));
-      }
-    }
-    function render() {
-      title.textContent = MONTHS[st.month].toUpperCase() + " " + st.year;
-      const first = new Date(st.year, st.month, 1);
-      const gridStart = addDays(first, -((first.getDay() - WEEK_START + 7) % 7));
-      const gridEnd = addDays(gridStart, 41);
-      const occ2 = occurrences(st.sched, st.hidden, gridStart, gridEnd);
-      const todayKey = keyOf(/* @__PURE__ */ new Date());
-      const cells2 = [];
-      for (let i = 0; i < 42; i++) {
-        const d = addDays(gridStart, i), k = keyOf(d);
-        const list = occ2.get(k) || [];
-        const cls = "div.cal-cell" + (d.getMonth() !== st.month ? ".out" : "") + (k === todayKey ? ".today" : "") + (k === st.selected ? ".sel" : "");
-        const rows = list.length ? h("ul.cal-evs", null, list.map((e) => h(
-          "li.cal-ev" + (e.start ? "" : ".allday"),
-          { "--c": colorOf(e), title: [rangeOf(e), e.title, e.location].filter(Boolean).join(" \xB7 ") },
-          e.start ? h("span.ev-t", { text: fmtTime(e.start) }) : null,
-          h("span.ev-n", { text: e.title || "(untitled)" })
-        ))) : null;
-        cells2.push(h(cls, { "data-key": k, onclick: () => select(k, list) }, h("div.num", { text: d.getDate() }), rows));
-      }
-      grid.replaceChildren(...cells2);
-      if (st.selected) {
-        const sel = parseDate(st.selected);
-        if (sel >= gridStart && sel <= gridEnd) detail(st.selected, occ2.get(st.selected) || []);
-      }
-    }
-    function select(k, list) {
-      st.selected = k;
-      grid.querySelectorAll(".cal-cell.sel").forEach((c2) => c2.classList.remove("sel"));
-      const c = grid.querySelector('.cal-cell[data-key="' + k + '"]');
-      if (c) c.classList.add("sel");
-      detail(k, list);
-    }
-    function detail(k, list) {
-      const d = parseDate(k);
-      detailDate.textContent = DOW_LABEL[d.getDay()] + " " + MONTHS[d.getMonth()].slice(0, 3).toUpperCase() + " " + d.getDate() + ", " + d.getFullYear();
-      if (!list.length) {
-        detailList.replaceChildren(h("li.empty", { text: "Nothing scheduled." }));
-        return;
-      }
-      detailList.replaceChildren(...list.map((e) => h(
-        "li",
-        { "--c": colorOf(e) },
-        h("div.time", { text: rangeOf(e, " \u2013 ") }),
-        h("div.name", { text: e.title || "(untitled)" }),
-        [e.location, (st.sched.categories[e.category] || {}).label].filter(Boolean).length ? h("div.meta", { text: [e.location, (st.sched.categories[e.category] || {}).label].filter(Boolean).join(" \xB7 ") }) : null,
-        e.notes ? h("div.meta", { text: e.notes }) : null,
-        e.url ? h("a.meta", { href: e.url, target: "_blank", rel: "noopener", text: "link \u2197" }) : null
-      )));
-    }
-    function go(delta) {
-      const d = new Date(st.year, st.month + delta, 1);
-      st.year = d.getFullYear();
-      st.month = d.getMonth();
-      render();
-    }
-    function goToday() {
-      const t = /* @__PURE__ */ new Date();
-      st.year = t.getFullYear();
-      st.month = t.getMonth();
-      st.selected = keyOf(t);
-      render();
-    }
-    const onKey = (e) => {
-      if (e.target.closest && e.target.closest("input, textarea")) return;
-      if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        go(-1);
-      } else if (e.key === "ArrowRight") {
-        e.preventDefault();
-        go(1);
-      } else if (e.key === "t" || e.key === "T") goToday();
-    };
-    addEventListener("keydown", onKey);
-    function apply(data, origin) {
-      status.set("validating entries\u2026", "info", 70);
-      const n = normalize(data);
-      st.sched = n;
-      warnBtn.hidden = !n.warnings.length;
-      warnBtn.textContent = n.warnings.length + " warning" + (n.warnings.length === 1 ? "" : "s");
-      warnList.textContent = n.warnings.join("\n");
-      n.warnings.forEach((w) => console.warn("[nh calendar]", w));
-      status.set("rendering\u2026", "info", 90);
-      renderLegend();
-      render();
-      const m = n.meta;
-      status.set(
-        (m.title ? m.title + " \xB7 " : "") + n.recurring.length + " recurring + " + n.events.length + " one-off" + (m.updated ? " \xB7 updated " + m.updated : "") + (origin ? " \xB7 " + origin : ""),
-        n.warnings.length ? "warn" : "ok",
-        100
-      );
-    }
-    (async () => {
-      render();
-      status.set("fetching " + SOURCE + "\u2026", "info", 20);
-      const r = await loadJSON(SOURCE);
-      if (r.data) {
-        status.set("parsing\u2026", "info", 45);
-        apply(r.data);
-        return;
-      }
-      picker.hidden = false;
-      if (r.offline) status.set("Opened from disk: browsers block reading " + SOURCE + " here. Use LOAD JSON, or serve the folder.", "warn", 100);
-      else if (r.missing) status.set(SOURCE + " not found in the repo", "err", 100);
-      else status.set(r.error, "err", 100);
-    })();
-    return function destroy() {
-      removeEventListener("keydown", onKey);
+    const app = h("div.app.app-calframe", null, bar, h("div.app-statusrow", null, st.el), frame8);
+    root.replaceChildren(app);
+    reload();
+    return () => {
+      dead = true;
+      clearTimeout(timer);
+      frame8.src = "about:blank";
+      root.replaceChildren();
     };
   }
 
@@ -3421,7 +3222,7 @@
     normUrl: () => normUrl,
     rank: () => rank
   });
-  var SOURCE2 = "data/links.json";
+  var SOURCE = "data/links.json";
   var DRAFT_KEY = "nh-linkdock-draft-v1";
   var PROBE_TIMEOUT_MS = 8e3;
   function normUrl(raw) {
@@ -3790,19 +3591,19 @@
     (async () => {
       const draft = store.get(DRAFT_KEY, null);
       if (draft && Array.isArray(draft.removed)) removed = new Set(draft.removed);
-      status.set("fetching " + SOURCE2 + "\u2026", "info", 20);
-      const r = await loadJSON(SOURCE2);
+      status.set("fetching " + SOURCE + "\u2026", "info", 20);
+      const r = await loadJSON(SOURCE);
       try {
         if (r.data) ingest(r.data);
       } catch (e) {
-        status.set(SOURCE2 + ": " + e.message, "err");
+        status.set(SOURCE + ": " + e.message, "err");
       }
       if (r.error) status.set(r.error, "err");
       const repo = links.length;
       if (draft && Array.isArray(draft.links)) ingest({ links: draft.links });
       const local = links.length - repo;
       if (!qTotal) {
-        const parts = [r.offline ? "opened from disk (repo list not readable here \u2014 use LOAD)" : repo + " from " + SOURCE2];
+        const parts = [r.offline ? "opened from disk (repo list not readable here \u2014 use LOAD)" : repo + " from " + SOURCE];
         if (local > 0) parts.push(local + " from unexported local draft");
         status.set("ready \xB7 " + parts.join(" \xB7 ") + " \xB7 drop a URL", "ok", 100);
       }
@@ -3820,11 +3621,11 @@
   var gallery_exports = {};
   __export(gallery_exports, {
     mount: () => mount3,
-    normalize: () => normalize2
+    normalize: () => normalize
   });
 
   // js/apps/courses.js
-  function normalize2(data) {
+  function normalize(data) {
     const warn = [];
     const albums = [];
     (Array.isArray(data && data.albums) ? data.albums : []).forEach((a, i) => {
@@ -3949,7 +3750,7 @@
   }
 
   // js/apps/gallery.js
-  var SOURCE3 = "data/gallery.json";
+  var SOURCE2 = "data/gallery.json";
   var ZMIN = 0.05;
   var ZMAX = 8;
   function mount3(root) {
@@ -4010,7 +3811,7 @@
     host3.append(lb);
     function apply(data, origin) {
       status.set("validating manifest\u2026", "info", 60);
-      const n = normalize2(data);
+      const n = normalize(data);
       st.g = n;
       n.warnings.forEach((w) => console.warn("[nh gallery]", w));
       if (!n.albums.find((a) => a.id === st.album)) st.album = n.albums.length ? n.albums[0].id : "";
@@ -4220,8 +4021,8 @@
     };
     addEventListener("resize", onResize2);
     (async () => {
-      status.set("fetching " + SOURCE3 + "\u2026", "info", 20);
-      const r = await loadJSON(SOURCE3);
+      status.set("fetching " + SOURCE2 + "\u2026", "info", 20);
+      const r = await loadJSON(SOURCE2);
       if (r.data) {
         status.set("parsing\u2026", "info", 45);
         apply(r.data);
@@ -4229,8 +4030,8 @@
       }
       picker.hidden = false;
       renderGrid();
-      if (r.offline) status.set("Opened from disk: browsers block reading " + SOURCE3 + " here. Use LOAD JSON, or serve the folder.", "warn", 100);
-      else if (r.missing) status.set(SOURCE3 + " not found \u2014 run tools/build_gallery.py", "err", 100);
+      if (r.offline) status.set("Opened from disk: browsers block reading " + SOURCE2 + " here. Use LOAD JSON, or serve the folder.", "warn", 100);
+      else if (r.missing) status.set(SOURCE2 + " not found \u2014 run tools/build_gallery.py", "err", 100);
       else status.set(r.error, "err", 100);
     })();
     return function destroy() {
@@ -4248,7 +4049,7 @@
     mount: () => mount4,
     normalizePlan: () => normalizePlan
   });
-  var SOURCE4 = "data/planner.json";
+  var SOURCE3 = "data/planner.json";
   var DRAFT_KEY2 = "nh-planner-draft-v1";
   var UI_KEY = "nh-planner-ui-v1";
   var DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
@@ -4872,7 +4673,7 @@
           status.set("catalog " + src2 + ": " + (r.error || (r.offline ? "not readable from disk" : "missing")), "err", 100);
           return;
         }
-        for (const a of normalize2(r.data).albums) catalogs[a.id] = a;
+        for (const a of normalize(r.data).albums) catalogs[a.id] = a;
       }
       status.set("validating planner\u2026", "info", 65);
       const draft = store.get(DRAFT_KEY2, null);
@@ -4913,15 +4714,15 @@
       renderAll();
     });
     async function load2() {
-      status.set("fetching " + SOURCE4 + "\u2026", "info", 15);
-      const r = await loadJSON(SOURCE4);
+      status.set("fetching " + SOURCE3 + "\u2026", "info", 15);
+      const r = await loadJSON(SOURCE3);
       if (r.data) {
         boot2(r.data);
         return;
       }
       picker.hidden = false;
       if (r.offline) status.set("Opened from disk: browsers block reading data/ here. Serve the folder (python -m http.server).", "warn", 100);
-      else status.set(r.missing ? SOURCE4 + " not found" : r.error, "err", 100);
+      else status.set(r.missing ? SOURCE3 + " not found" : r.error, "err", 100);
     }
     load2();
     return function destroy() {

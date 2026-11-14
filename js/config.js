@@ -324,7 +324,10 @@ export const CFG = {
      in data/ and is edited in the repo — see docs/apps.md. The id doubles as
      the URL hash, so nathanherling.com/#calendar opens straight to it. */
   tools: [
-    { id: 'calendar', label: 'Calendar', glyph: 'calendar', blurb: 'Schedule from data/schedule.json' },
+    /* Framed from its own repo's GitHub Pages deploy — see js/apps/calendar.js */
+    { id: 'calendar', label: 'Calendar', glyph: 'calendar', blurb: 'Deadlines (_calendar_ repo)',
+      url:  'https://n-herling-mk1.github.io/_calendar_/',
+      repo: 'https://github.com/N-Herling-Mk1/_calendar_' },
     { id: 'linkdock', label: 'Link Dock', glyph: 'link', blurb: 'Drop a URL, pull its icon' },
     { id: 'gallery',  label: 'Gallery',   glyph: 'image', blurb: 'Screenshots from data/gallery.json' },
     { id: 'planner',  label: 'Week',      glyph: 'week',  blurb: 'Weekly class planner' }

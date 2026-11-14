@@ -25,7 +25,7 @@ under `js/`, `assets/data/`, `assets/audio/` or `assets/fonts/`.
     js/                 one module per component; main.js wires them
     js/apps/            tool apps: calendar, linkdock, shared ui kit, registry
     js/site.js          GENERATED — the classic bundle index.html loads
-    data/               JSON the tools read: schedule.json, links.json
+    data/               JSON the tools read: links.json, gallery.json, planner.json
     js/sigdata.js       GENERATED — signature.json, compiled in
     js/sfxdata.js       GENERATED — spark cue, compiled in (fallback)
     docs/               stage A spec, the reference tables it locks in, apps.md
@@ -70,7 +70,7 @@ Acts 2 and 3 run as one continuous timeline off a single `t0`.
 | `deck.js` | carousel, grab / toggle / card-swing, tool tiles, dock, open |
 | `signature.js` | vector paths + arc-length tables |
 | `apps/index.js` | tool registry: id → `mount(root) → destroy()` |
-| `apps/calendar.js` | T1 — month grid from `data/schedule.json` |
+| `apps/calendar.js` | T1 — frames the `_calendar_` repo's Pages site (deadlines) |
 | `apps/linkdock.js` | T2 — drop a URL, resolve its icon, export `data/links.json` |
 | `apps/gallery.js` | T3 — image viewer over `data/gallery.json`, albums in `assets/gallery/` |
 | `apps/planner.js` | T4 — weekly class planner over `data/planner.json` |
