@@ -22,6 +22,16 @@
 .card.tool[aria-current="true"]{border-color:var(--amber)}
 .card.tool[aria-current="true"] .l{color:var(--amber)}
 .card.tool[aria-current="true"]::after{background:var(--amber);box-shadow:var(--glow-amber)}
+/* newTab tiles: small external-link mark beside the slot number */
+.card.tool .n .x{width:9px;height:9px;margin-left:5px;vertical-align:-1px;opacity:.8}
+/* With five tool tiles the row gets tight on laptop widths: trim card padding and
+   title tracking (not the type size) so labels keep fitting. Wide screens unchanged. */
+@media (max-width:1600px){
+  #top .card{padding:11px 9px}
+  #top .card .l{letter-spacing:.06em}
+  #top .card.tool .l{letter-spacing:.03em}
+}
+@media (max-width:1280px){ #top .card .l{font-size:12px} }
 @media (max-width:860px){
   #top{grid-template-columns:repeat(4, minmax(0,1fr)) 1px repeat(var(--tools,0), minmax(0,.6fr))}
   .card.tool .g{display:none}

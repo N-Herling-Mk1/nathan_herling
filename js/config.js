@@ -330,7 +330,11 @@ export const CFG = {
       repo: 'https://github.com/N-Herling-Mk1/_calendar_' },
     { id: 'linkdock', label: 'Link Dock', glyph: 'link', blurb: 'Drop a URL, pull its icon' },
     { id: 'gallery',  label: 'Gallery',   glyph: 'image', blurb: 'Screenshots from data/gallery.json' },
-    { id: 'planner',  label: 'Week',      glyph: 'week',  blurb: 'Weekly class planner' }
+    { id: 'planner',  label: 'Week',      glyph: 'week',  blurb: 'Weekly class planner' },
+    /* Not mounted in the main area: newTab tiles open `url` in a browser tab of
+       their own (see deck.js). The page lives in this repo under periodic/. */
+    { id: 'periodic', label: 'Periodic',  glyph: 'atom',  blurb: 'Periodic table (new tab)',
+      url: 'periodic/index.html', newTab: true }
   ]
 };
 

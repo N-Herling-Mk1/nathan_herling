@@ -6,7 +6,7 @@ Static front end. No framework, no runtime dependency, no server. Open
 The splash and desk fetch nothing at runtime: the signature vectors, the spark
 cue and the two font families are all compiled into the page, so there is no
 request to fail on a `file://` origin. The one exception is the tools (Calendar,
-Link Dock, Gallery, Week), which read their JSON from `data/` — over HTTP that is fetched fresh,
+Link Dock, Gallery, Week, and the Periodic page they launch), which read their JSON from `data/` — over HTTP that is fetched fresh,
 from disk they offer a file picker instead. See `docs/apps.md`. Serving it over
 HTTP:
 
@@ -24,6 +24,7 @@ under `js/`, `assets/data/`, `assets/audio/` or `assets/fonts/`.
     css/                tokens, base, and one file per region (apps.css = tools)
     js/                 one module per component; main.js wires them
     js/apps/            tool apps: calendar, linkdock, shared ui kit, registry
+    periodic/           periodic table mini-site; tile T5 opens it in a new tab
     js/site.js          GENERATED — the classic bundle index.html loads
     data/               JSON the tools read: links.json, gallery.json, planner.json
     js/sigdata.js       GENERATED — signature.json, compiled in
@@ -76,6 +77,7 @@ Acts 2 and 3 run as one continuous timeline off a single `t0`.
 | `apps/planner.js` | T4 — weekly class planner over `data/planner.json` |
 | `apps/courses.js` | shared course catalog: validation, time parsing, clash check, course card |
 | `apps/ui.js` | shared by the tools: element builder, status bar, JSON loader |
+| `periodic/` | T5 — periodic table mini-site, own page, opened in a new tab (`newTab` tile) |
 
 Everything tunable for act 1 sits under `CFG.splash` in `js/config.js`: cut and
 hold lengths, proximity radius, band geometry, arc gap limits, orb levels.

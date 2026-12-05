@@ -1,4 +1,4 @@
-# Tools — Calendar, Link Dock, Gallery, Week
+# Tools — Calendar, Link Dock, Gallery, Week, Periodic
 
 Tool tiles sit to the right of the four deck cards (T1–T4). They are not deck
 faces: clicking one docks the deck into rail slot L4, exactly like opening a
@@ -10,6 +10,7 @@ face, and mounts the tool's app in the main area. Close / Esc unmounts it.
 | T2 Link Dock | `linkdock` | `js/apps/linkdock.js` | `data/links.json` |
 | T3 Gallery | `gallery` | `js/apps/gallery.js` | `data/gallery.json` + `assets/gallery/` |
 | T4 Week | `planner` | `js/apps/planner.js` | `data/planner.json` (+ course catalog in `data/gallery.json`) |
+| T5 Periodic | `periodic` | `periodic/` (its own page) | `periodic/data/elements.json` |
 
 Shared pieces: `js/apps/ui.js` (element builder, status/progress bar, JSON
 loader, file picker, localStorage wrapper), `js/apps/index.js` (id → module
@@ -24,6 +25,11 @@ each app fetches its JSON fresh (`cache: no-store`), so the update path is
 *edit the file → commit → push*. Opened straight from disk (`file://`) the browser
 refuses that read; the app says so and shows a **LOAD** button to pick the file
 by hand. This is the only part of the site that reads a file at runtime.
+
+**New-tab tiles.** A `CFG.tools` entry with `newTab: true` and a `url` is a plain
+launcher: clicking it opens `url` in a browser tab of its own. The desk does not
+dock, nothing mounts in `#view`, and the hash is untouched, so it needs no entry in
+`js/apps/index.js`. The tile shows a small ↗ mark next to its slot number.
 
 Adding a tool: write `js/apps/<id>.js` exporting `mount(root) → destroy()`,
 register it in `js/apps/index.js`, add an entry to `CFG.tools`, rebuild
@@ -201,3 +207,22 @@ sections or categories are reported in the console and skipped, never fatal.
   changes"). **EXPORT** downloads `planner.json` → replace `data/planner.json`,
   commit. **RESET** drops the draft. Once the repo file matches the draft, the
   draft clears itself.
+
+---
+
+## Periodic — `periodic/`, opens in a new tab
+
+A self-contained mini-site living in the repo at `periodic/`
+(`nathanherling.com/periodic/`). T5 opens `periodic/index.html` in a new tab.
+
+- 118 elements in `periodic/data/elements.json` (one per line); shells, period/group
+  and phase are derived in `periodic/js/data.js` and validated at boot.
+- Click an element → three.js scan (nucleus assembles from the real p/n counts,
+  then the electron shells), plus readout: Z / A notation with key, molar mass,
+  p / n / e, configuration, shell occupancy.
+- No external requests: three.js r128 is vendored in `periodic/vendor/three/`, and
+  the fonts come from this site's `css/fonts.css`.
+- Unlike the desk, it does not run off `file://` (ES modules + a JSON fetch). From
+  disk its boot screen says to serve the folder; over HTTP / Pages it just works.
+- Deep links: `nathanherling.com/periodic/#Fe`. Details in `periodic/README.md`.
+

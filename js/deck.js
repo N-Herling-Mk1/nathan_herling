@@ -45,7 +45,11 @@ const GLYPH = {
   week:     '<svg class="g" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">'
           + '<rect x="1.5" y="2.5" width="13" height="11"/><path d="M1.5 5.5h13M5.5 5.5v8M10.5 5.5v8M3 8h1.5M7 10h2M12 8h1.5"/></svg>',
   image:    '<svg class="g" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">'
-          + '<rect x="1.5" y="2.5" width="13" height="11"/><circle cx="5.5" cy="6" r="1.3"/><path d="M1.5 12l4-3.5 3 2.5 2.5-2 3.5 3"/></svg>',
+          + '<rect x="1.5" y="2.5" width="13" height="11"/><circle cx="5.5" cy="6" r="1.3"/><path d="M1.5 12l4-3.5 3 2.5 2.5-2 3.5 3"/></svg>',  atom:     '<svg class="g" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">'
+          + '<circle cx="8" cy="8" r="1.4"/><ellipse cx="8" cy="8" rx="6.5" ry="2.6"/>'
+          + '<ellipse cx="8" cy="8" rx="6.5" ry="2.6" transform="rotate(60 8 8)"/><ellipse cx="8" cy="8" rx="6.5" ry="2.6" transform="rotate(-60 8 8)"/></svg>',
+  ext:      '<svg class="x" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">'
+          + '<path d="M4 1.5H1.5v7h7V6M6 1.5h2.5V4M8.5 1.5L4.5 5.5"/></svg>',
 };
 
 export function init() {
@@ -92,10 +96,17 @@ export function init() {
     const b = document.createElement('button');
     b.className = 'card tool'; b.type = 'button'; b.dataset.tool = t.id;
     b.title = t.blurb;
-    b.innerHTML = '<span class="n">T' + (i + 1) + '</span>'
+    b.innerHTML = '<span class="n">T' + (i + 1) + (t.newTab ? GLYPH.ext : '') + '</span>'
                 + '<span class="l">' + (GLYPH[t.glyph] || '') + '<span>' + t.label + '</span></span>'
                 + '<span class="b">' + t.blurb + '</span>';
-    b.addEventListener('click', () => { if (live) openToolById(t.id); });
+    // newTab tiles are plain launchers: the page opens in its own browser tab and
+    // the desk stays exactly as it was (no dock, no hash change).
+    if (t.newTab) {
+      b.classList.add('ext'); b.setAttribute('aria-label', t.label + ' (opens in a new tab)');
+      b.addEventListener('click', () => { if (live) window.open(t.url, '_blank', 'noopener'); });
+    } else {
+      b.addEventListener('click', () => { if (live) openToolById(t.id); });
+    }
     top.appendChild(b); toolCards.push(b);
   });
 

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Periodic Table // Scan Array</title>
+<link rel="icon" href="assets/icons/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<!-- fonts: the parent site's self-hosted Orbitron + Share Tech Mono (no external request) -->
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div id="boot" role="status" aria-live="polite">
+  <div class="boot-box">
+    <div class="boot-title">PERIODIC // SCAN ARRAY</div>
+    <div class="boot-bar"><div class="boot-fill" id="bootFill"></div></div>
+    <div class="boot-log" id="bootLog"></div>
+  </div>
+</div>
+
+<header>
+  <img class="logo" src="assets/icons/favicon-64.png" alt="" width="30" height="30">
+  <h1>PERIODIC TABLE</h1>
+  <span class="sub">click an element to scan &middot; arrow keys to step &middot; drag the scan to rotate</span>
+  <a class="home" href="../">&larr; nathanherling.com</a>
+</header>
+
+<main class="layout">
+  <section class="table-wrap">
+    <div class="ptable" id="ptable"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <aside>
+    <div class="panel">
+      <div class="screen" id="screen">
+        <div class="scanlines"></div>
+        <div class="vignette"></div>
+        <div class="corner a"></div><div class="corner b"></div><div class="corner c"></div><div class="corner d"></div>
+        <div class="hud tl" id="hudTarget">TARGET —</div>
+        <div class="hud tr" id="hudCount"></div>
+        <div class="hud key"><span><b style="background:var(--ares)"></b>p&#8314;</span><span><b style="background:var(--steel)"></b>n&#8304;</span><span><b style="background:var(--cyan)"></b>e&#8315;</span></div>
+        <div class="prog">
+          <div class="prog-txt"><span id="progTxt">IDLE</span><span id="progPct"></span></div>
+          <div class="prog-bar"><div class="prog-fill" id="progFill"></div></div>
+        </div>
+        <div class="offline">3D SCAN ENGINE OFFLINE<br>(WebGL / three.js unavailable)<br>data readout below is still live</div>
+      </div>
+      <div class="ro" id="readout"></div>
+    </div>
+  </aside>
+</main>
+
+<footer>
+  Atomic masses: IUPAC standard atomic weights (abridged). Bracketed values are mass numbers of a reference isotope for elements with no stable isotopes.
+  Neutrons = A &minus; Z for the most abundant isotope (stable elements) or the reference isotope (radioactive elements). Electrons shown for the neutral atom.
+  Scan view is a Bohr-style schematic: shell occupancy is real, geometry and scale are not.
+</footer>
+
+<!-- file:// cannot load ES modules or fetch data/ — say so instead of hanging on the boot screen -->
+<script>
+  if (location.protocol === 'file:') {
+    document.getElementById('bootLog').innerHTML =
+      '<div class="warn">OPENED FROM file:// — browsers block modules and data fetches here.</div>' +
+      '<div>Serve the folder instead, e.g.:</div><div class="ok">python -m http.server 8000</div>' +
+      '<div>then open http://localhost:8000</div>';
+  }
+</script>
+<script src="vendor/three/three.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
