@@ -118,6 +118,24 @@ export const CFG = {
       thump: { gain: 0.95, f0: 92, f1: 36, ms: 440 }
     },
 
+    /* SEEKERS — after the pop, red leaders crawl out of the blown plate and hunt
+       up to "nathanherling.com". They wander first and steer harder the longer
+       they live (pull, weak -> firm), throw dead-end side branches, and some give
+       up partway. A leader that touches a glyph strikes: the whole channel
+       flashes, a few sparks pop off the letter, and the letter heats from the
+       contact point up (js/nameglitch.js). Runs until the wipe. Per-frame
+       numbers are per 60 Hz frame (js/clock.js keeps them fps-independent).
+       heat: amount added per strike (above 1 the core goes white-hot), max it can
+       stack to, decay per frame, radius x the name's font size, and how far a
+       spot spreads as it ages. */
+    seek: {
+      delayMs: 140, volley: 3, rate: 0.07, max: 5,
+      speed: 1.2, step: [7, 13], jitter: 0.55, pull: [0.08, 0.5],
+      branch: 0.09, fizzle: 0.25, maxSteps: 60,
+      strikeFrames: 5, fadeFrames: 14, sparks: 9,
+      heat: { amount: 0.85, max: 1.6, decay: 0.993, radius: 0.62, spread: 1.7 }
+    },
+
     /* on-press cue. Lives in assets/audio/, not inlined. */
     sfx: 'assets/audio/spark_5s.mp3',
 

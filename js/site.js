@@ -1,9 +1,9 @@
 /* GENERATED — do not edit. Built from the js/ modules by tools/build.sh. */
 (() => {
   var __defProp = Object.defineProperty;
-  var __export = (target3, all) => {
+  var __export = (target4, all) => {
     for (var name in all)
-      __defProp(target3, name, { get: all[name], enumerable: true });
+      __defProp(target4, name, { get: all[name], enumerable: true });
   };
 
   // js/config.js
@@ -119,6 +119,33 @@
         ring: { ms: 360, reach: 0.4, width: 3, delay: 80, second: 0.45 },
         burst: { n: 110, speed: [6, 22], life: [14, 34] },
         thump: { gain: 0.95, f0: 92, f1: 36, ms: 440 }
+      },
+      /* SEEKERS — after the pop, red leaders crawl out of the blown plate and hunt
+         up to "nathanherling.com". They wander first and steer harder the longer
+         they live (pull, weak -> firm), throw dead-end side branches, and some give
+         up partway. A leader that touches a glyph strikes: the whole channel
+         flashes, a few sparks pop off the letter, and the letter heats from the
+         contact point up (js/nameglitch.js). Runs until the wipe. Per-frame
+         numbers are per 60 Hz frame (js/clock.js keeps them fps-independent).
+         heat: amount added per strike (above 1 the core goes white-hot), max it can
+         stack to, decay per frame, radius x the name's font size, and how far a
+         spot spreads as it ages. */
+      seek: {
+        delayMs: 140,
+        volley: 3,
+        rate: 0.07,
+        max: 5,
+        speed: 1.2,
+        step: [7, 13],
+        jitter: 0.55,
+        pull: [0.08, 0.5],
+        branch: 0.09,
+        fizzle: 0.25,
+        maxSteps: 60,
+        strikeFrames: 5,
+        fadeFrames: 14,
+        sparks: 9,
+        heat: { amount: 0.85, max: 1.6, decay: 0.993, radius: 0.62, spread: 1.7 }
       },
       /* on-press cue. Lives in assets/audio/, not inlined. */
       sfx: "assets/audio/spark_5s.mp3",
@@ -1013,16 +1040,234 @@
     });
   }
 
-  // js/splash.js
-  var reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // js/nameglitch.js
+  var host = null;
   var cv = null;
   var ctx = null;
-  var btn = null;
-  var nameEl = null;
-  var wipeEl = null;
+  var off = null;
+  var octx = null;
   var W = 0;
   var H = 0;
   var DPR = 1;
+  var ready = false;
+  var t0 = 0;
+  var TEXT = () => CFG.domain;
+  var INK = "#ff4a3d";
+  function hash(n) {
+    const s = Math.sin(n * 12.9898) * 43758.5453;
+    return (s - Math.floor(s)) * 2 - 1;
+  }
+  function vnoise(x) {
+    const i = Math.floor(x), f = x - i;
+    const u = f * f * (3 - 2 * f);
+    return hash(i) * (1 - u) + hash(i + 1) * u;
+  }
+  function init(el3) {
+    host = el3;
+    if (!host) return;
+    cv = document.createElement("canvas");
+    cv.className = "name-plate";
+    cv.setAttribute("aria-hidden", "true");
+    host.appendChild(cv);
+    ctx = cv.getContext("2d");
+    off = document.createElement("canvas");
+    octx = off.getContext("2d");
+    t0 = performance.now();
+    measure();
+  }
+  function measure() {
+    if (!host || !cv) return;
+    const r = host.getBoundingClientRect();
+    if (r.width < 8 || r.height < 8) {
+      ready = false;
+      return;
+    }
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    const padX = Math.round(r.height * 0.5);
+    W = Math.round(r.width) + padX * 2;
+    H = Math.round(r.height * 1.5);
+    cv.width = W * DPR;
+    cv.height = H * DPR;
+    cv.style.width = W + "px";
+    cv.style.height = H + "px";
+    cv.style.left = -padX + "px";
+    cv.style.top = Math.round((r.height - H) / 2) + "px";
+    off.width = cv.width;
+    off.height = cv.height;
+    const cs = getComputedStyle(host);
+    font = { f: cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily, ls: cs.letterSpacing };
+    fontPx = parseFloat(cs.fontSize) || 60;
+    heats.length = 0;
+    paintSource();
+    buildMask();
+    ready = true;
+  }
+  var font = { f: "", ls: "" };
+  var fontPx = 60;
+  function paintSource() {
+    const g = octx;
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    g.globalCompositeOperation = "source-over";
+    g.clearRect(0, 0, W, H);
+    g.font = font.f;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.letterSpacing = font.ls;
+    g.shadowBlur = 0;
+    g.fillStyle = INK;
+    g.fillText(TEXT(), W / 2, H / 2);
+    if (heats.length) {
+      const HT = heatCfg();
+      g.globalCompositeOperation = "source-atop";
+      for (const q of heats) {
+        const h2 = Math.min(1, q.h);
+        const r = fontPx * HT.radius * (1 + (HT.spread - 1) * Math.min(1, q.age / 90));
+        const core = q.h > 1 ? "255,248,226" : "255,212,118";
+        g.save();
+        g.translate(q.x, q.y);
+        g.scale(1, 1.7);
+        const cy = -r * 0.2;
+        const grd = g.createRadialGradient(0, cy, 0, 0, cy, r);
+        grd.addColorStop(0, `rgba(${core},${Math.min(1, h2 * 1.05).toFixed(3)})`);
+        grd.addColorStop(0.35, `rgba(255,168,58,${(h2 * 0.85).toFixed(3)})`);
+        grd.addColorStop(0.7, `rgba(255,112,36,${(h2 * 0.45).toFixed(3)})`);
+        grd.addColorStop(1, "rgba(255,90,40,0)");
+        g.fillStyle = grd;
+        g.beginPath();
+        g.arc(0, cy, r, 0, 6.2832);
+        g.fill();
+        g.restore();
+      }
+      g.globalCompositeOperation = "source-over";
+    }
+  }
+  var mask = null;
+  var under = [];
+  var heats = [];
+  var heatCfg = () => CFG.splash.seek && CFG.splash.seek.heat || { amount: 0.6, max: 1.5, decay: 0.988, radius: 0.5, spread: 1.6 };
+  function buildMask() {
+    mask = new Uint8Array(W * H);
+    under = [];
+    let img;
+    try {
+      img = octx.getImageData(0, 0, off.width, off.height).data;
+    } catch (e) {
+      mask = null;
+      return;
+    }
+    for (let y = 0; y < H; y++) {
+      const dy = Math.min(off.height - 1, Math.round(y * DPR));
+      for (let x = 0; x < W; x++) {
+        const dx = Math.min(off.width - 1, Math.round(x * DPR));
+        mask[y * W + x] = img[(dy * off.width + dx) * 4 + 3];
+      }
+    }
+    for (let x = 0; x < W; x += 3) {
+      for (let y = H - 1; y >= 0; y--) if (mask[y * W + x] > 140) {
+        under.push([x, y]);
+        break;
+      }
+    }
+  }
+  function origin() {
+    const r = cv.getBoundingClientRect();
+    return { x: r.left, y: r.top, s: r.width / W || 1 };
+  }
+  function target2() {
+    if (!ready || !under.length) return null;
+    const o = origin(), p2 = under[Math.random() * under.length | 0];
+    return { x: o.x + p2[0] * o.s, y: o.y + p2[1] * o.s };
+  }
+  function inkAt(vx, vy) {
+    if (!ready || !mask) return false;
+    const o = origin();
+    const x = Math.round((vx - o.x) / o.s), y = Math.round((vy - o.y) / o.s);
+    if (x < 0 || y < 0 || x >= W || y >= H) return false;
+    return mask[y * W + x] > 110;
+  }
+  function heatAt(vx, vy, amt) {
+    if (!ready) return;
+    const HT = heatCfg(), o = origin();
+    const x = (vx - o.x) / o.s, y = (vy - o.y) / o.s;
+    const a = amt == null ? HT.amount : amt;
+    const near = heats.find((q) => Math.hypot(q.x - x, q.y - y) < fontPx * 0.22);
+    if (near) {
+      near.h = Math.min(HT.max, near.h + a);
+      near.age *= 0.5;
+    } else heats.push({ x, y, h: Math.min(HT.max, a), age: 0 });
+  }
+  function cool() {
+    if (!heats.length) return;
+    heats.length = 0;
+    if (ready) paintSource();
+  }
+  function stepHeat() {
+    if (!heats.length) return;
+    const d = kDecay(heatCfg().decay), k = kStep();
+    for (let i = heats.length - 1; i >= 0; i--) {
+      const q = heats[i];
+      q.h *= d;
+      q.age += k;
+      if (q.h < 0.02) heats.splice(i, 1);
+    }
+    paintSource();
+  }
+  var burstUntil = 0;
+  var nextBurst = 0;
+  var burstAmp = 0;
+  var burstSeed = 0;
+  function gate(t) {
+    if (t > burstUntil) {
+      if (t > nextBurst) {
+        burstUntil = t + 0.06 + Math.random() * 0.22;
+        nextBurst = burstUntil + 0.14 + Math.random() * 1.5;
+        burstAmp = 0.55 + Math.random() * 0.85;
+        burstSeed = Math.random() * 1e3;
+      }
+      return 0;
+    }
+    return burstAmp;
+  }
+  function frame(now) {
+    if (!ready) return;
+    stepHeat();
+    const t = (now - t0) / 1e3;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    const band = Math.max(1, Math.round(DPR));
+    const rows = Math.ceil(cv.height / band);
+    const px = DPR;
+    const amp = gate(t);
+    const slabTop = amp > 0 ? (vnoise(burstSeed) * 0.5 + 0.5) * cv.height : 0;
+    const slabH = amp > 0 ? cv.height * (0.16 + 0.62 * Math.abs(vnoise(burstSeed + 7))) : 0;
+    for (let i = 0; i < rows; i++) {
+      const y = i * band;
+      let dx = 0;
+      if (amp > 0 && y >= slabTop && y < slabTop + slabH) {
+        dx = hash(y * 0.37 + burstSeed + Math.floor(t * 110)) * amp * 5.4 * px;
+        if (hash(y + burstSeed * 3) > 0.9) dx += hash(y - burstSeed) * amp * 22 * px;
+      }
+      if (dx === 0 && hash(y * 0.91 + Math.floor(t * 10)) > 0.995) dx = px * 2 * (hash(y + t) > 0 ? 1 : -1);
+      if (dx === 0) ctx.drawImage(off, 0, y, cv.width, band, 0, y, cv.width, band);
+      else ctx.drawImage(off, 0, y, cv.width, band, dx, y, cv.width, band);
+    }
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.fillStyle = "rgba(0,0,0,.62)";
+    const step2 = Math.max(2, Math.round(3 * DPR));
+    for (let y = 0; y < cv.height; y += step2) ctx.fillRect(0, y, cv.width, 1);
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  // js/splash.js
+  var reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var cv2 = null;
+  var ctx2 = null;
+  var btn = null;
+  var nameEl = null;
+  var wipeEl = null;
+  var W2 = 0;
+  var H2 = 0;
+  var DPR2 = 1;
   var onDone = null;
   var power = 0;
   var writeU = 0;
@@ -1033,16 +1278,16 @@
   var flashEl = null;
   var isLive = () => live;
   var isFiring = () => firing;
-  function init(canvas, button, name, wipe) {
-    cv = canvas;
-    ctx = cv.getContext("2d");
+  function init2(canvas, button, name, wipe) {
+    cv2 = canvas;
+    ctx2 = cv2.getContext("2d");
     btn = button;
     nameEl = name;
     wipeEl = wipe;
     flashEl = document.createElement("div");
     flashEl.id = "splash-flash";
     flashEl.setAttribute("aria-hidden", "true");
-    cv.parentElement.appendChild(flashEl);
+    cv2.parentElement.appendChild(flashEl);
     buildGeometry();
     size();
     addEventListener("pointermove", onMove);
@@ -1056,12 +1301,12 @@
     onDone = fn;
   }
   function size() {
-    DPR = Math.min(devicePixelRatio || 1, 2);
-    W = innerWidth;
-    H = innerHeight;
-    cv.width = Math.max(1, W * DPR);
-    cv.height = Math.max(1, H * DPR);
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    DPR2 = Math.min(devicePixelRatio || 1, 2);
+    W2 = innerWidth;
+    H2 = innerHeight;
+    cv2.width = Math.max(1, W2 * DPR2);
+    cv2.height = Math.max(1, H2 * DPR2);
+    ctx2.setTransform(DPR2, 0, 0, DPR2, 0, 0);
     bandBuffer = null;
     layout();
   }
@@ -1086,17 +1331,21 @@
     popFrozen = false;
     popReleased = false;
     rings.length = 0;
+    seekers.length = 0;
+    seekFrom = 0;
+    seekVolley = false;
+    cool();
     if (flashEl) flashEl.style.opacity = "0";
     btn.classList.remove("blown");
     btn.style.cssText = "";
     btn.disabled = false;
   }
-  var bandY = () => Math.round(H * CFG.splash.bandCentre);
+  var bandY = () => Math.round(H2 * CFG.splash.bandCentre);
   var box = { cx: 0, cy: 0, w: 0, s: 0 };
   function layout() {
-    box.w = Math.min(W * CFG.splash.sigW, CFG.splash.sigMax);
+    box.w = Math.min(W2 * CFG.splash.sigW, CFG.splash.sigMax);
     box.s = box.w / 2;
-    box.cx = W / 2;
+    box.cx = W2 / 2;
     box.cy = bandY();
   }
   var emit = { x: [], y: [], u: [] };
@@ -1115,16 +1364,16 @@
     emit.x.length = emit.y.length = emit.u.length = 0;
     let run = 0;
     for (const st of S.strokes) {
-      let target3 = 0, i = 1;
-      while (target3 <= st.len && i < st.pts.length) {
-        while (i < st.pts.length - 1 && st.cum[i] < target3) i++;
+      let target4 = 0, i = 1;
+      while (target4 <= st.len && i < st.pts.length) {
+        while (i < st.pts.length - 1 && st.cum[i] < target4) i++;
         const c0 = st.cum[i - 1], c1 = st.cum[i];
-        const f = c1 > c0 ? (target3 - c0) / (c1 - c0) : 0;
+        const f = c1 > c0 ? (target4 - c0) / (c1 - c0) : 0;
         const a = st.pts[i - 1], b = st.pts[i];
         emit.x.push(a[0] + (b[0] - a[0]) * f);
         emit.y.push(a[1] + (b[1] - a[1]) * f);
-        emit.u.push((run + target3) / total);
-        target3 += STEP;
+        emit.u.push((run + target4) / total);
+        target4 += STEP;
       }
       run += st.len;
     }
@@ -1206,16 +1455,16 @@
     }
   }
   function updatePower(now) {
-    let target3;
+    let target4;
     if (firing) {
       const k = Math.min(1, Math.max(0, (now - fireStart) / CFG.splash.writeMs));
-      target3 = 1;
+      target4 = 1;
       power = Math.max(power, k);
       writeU = k * (0.4 + 0.6 * k);
     } else {
-      target3 = proximity();
+      target4 = proximity();
     }
-    power += (target3 - power) * kEase(firing ? 0.25 : 0.09);
+    power += (target4 - power) * kEase(firing ? 0.25 : 0.09);
     power = power < 0 ? 0 : power > 1 ? 1 : power;
   }
   function paintFuse(now) {
@@ -1289,10 +1538,10 @@
   }
   function drawFuse() {
     if (!fuseArcs.length) return;
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.lineCap = "round";
-    ctx.shadowColor = "rgba(255,90,70,1)";
+    ctx2.save();
+    ctx2.globalCompositeOperation = "lighter";
+    ctx2.lineCap = "round";
+    ctx2.shadowColor = "rgba(255,90,70,1)";
     for (let i = fuseArcs.length - 1; i >= 0; i--) {
       const a = fuseArcs[i];
       const t = a.age / a.life;
@@ -1301,24 +1550,24 @@
       const len = Math.hypot(dx, dy) || 1;
       const nx = -dy / len, ny = dx / len;
       const segs = 6 + (len / 14 | 0);
-      ctx.shadowBlur = 8;
-      ctx.strokeStyle = `rgba(255,${200 + 40 * al | 0},190,${(al * 0.9).toFixed(3)})`;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(a.x0, a.y0);
+      ctx2.shadowBlur = 8;
+      ctx2.strokeStyle = `rgba(255,${200 + 40 * al | 0},190,${(al * 0.9).toFixed(3)})`;
+      ctx2.lineWidth = 1.2;
+      ctx2.beginPath();
+      ctx2.moveTo(a.x0, a.y0);
       for (let k = 1; k < segs; k++) {
         const u = k / segs;
         const rr = Math.sin(a.seed + k * 12.9898 + a.age * 3.7) * 43758.5453;
         const j = rr - Math.floor(rr);
         const off2 = (j * 2 - 1) * 14 * Math.sin(u * Math.PI);
-        ctx.lineTo(a.x0 + dx * u + nx * off2, a.y0 + dy * u + ny * off2);
+        ctx2.lineTo(a.x0 + dx * u + nx * off2, a.y0 + dy * u + ny * off2);
       }
-      ctx.lineTo(a.x1, a.y1);
-      ctx.stroke();
+      ctx2.lineTo(a.x1, a.y1);
+      ctx2.stroke();
       if ((a.age += kStep()) >= a.life) fuseArcs.splice(i, 1);
     }
-    ctx.restore();
-    ctx.shadowBlur = 0;
+    ctx2.restore();
+    ctx2.shadowBlur = 0;
   }
   function paintChrome(p2) {
     btn.style.borderColor = `rgba(255,74,61,${(0.45 + 0.55 * p2).toFixed(3)})`;
@@ -1330,16 +1579,16 @@
   var bandRows = 26;
   var bandFlares = [];
   function buildBand() {
-    if (W <= 0 || H <= 0) return;
+    if (W2 <= 0 || H2 <= 0) return;
     const cell = CFG.splash.bandCell;
-    bandRows = Math.max(16, Math.min(52, Math.round(H * 0.17 / cell)));
+    bandRows = Math.max(16, Math.min(52, Math.round(H2 * 0.17 / cell)));
     if (!bandBuffer) bandBuffer = document.createElement("canvas");
-    bandBuffer.width = Math.max(1, W * DPR);
-    bandBuffer.height = Math.max(1, H * DPR);
+    bandBuffer.width = Math.max(1, W2 * DPR2);
+    bandBuffer.height = Math.max(1, H2 * DPR2);
     const b = bandBuffer.getContext("2d");
-    b.setTransform(DPR, 0, 0, DPR, 0, 0);
-    b.clearRect(0, 0, W, H);
-    const cy = bandY(), cols = Math.ceil(W / cell) + 1;
+    b.setTransform(DPR2, 0, 0, DPR2, 0, 0);
+    b.clearRect(0, 0, W2, H2);
+    const cy = bandY(), cols = Math.ceil(W2 / cell) + 1;
     for (let row = 0; row < bandRows; row++) {
       const tN = row / bandRows;
       const baseA = (1 - tN) * (1 - tN) * 0.5;
@@ -1370,19 +1619,19 @@
   function drawBandHeat(p2) {
     if (!bandBuffer || p2 <= 0.02) return;
     const x0 = Math.max(0, box.cx - box.w * 0.64);
-    const x1 = Math.min(W, box.cx + box.w * 0.64);
+    const x1 = Math.min(W2, box.cx + box.w * 0.64);
     if (x1 <= x0) return;
     const N2 = 30, sw = (x1 - x0) / N2;
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
+    ctx2.save();
+    ctx2.globalCompositeOperation = "lighter";
     for (let i = 0; i < N2; i++) {
       const xa = x0 + i * sw;
       const a = sigEnv(xa + sw / 2) * p2 * 0.95;
       if (a <= 0.012) continue;
-      ctx.globalAlpha = Math.min(1, a);
-      ctx.drawImage(bandBuffer, xa * DPR, 0, sw * DPR, bandBuffer.height, xa, 0, sw, H);
+      ctx2.globalAlpha = Math.min(1, a);
+      ctx2.drawImage(bandBuffer, xa * DPR2, 0, sw * DPR2, bandBuffer.height, xa, 0, sw, H2);
     }
-    ctx.restore();
+    ctx2.restore();
   }
   var LAYERS = [
     { k: 0.021, w: 0.055, amp: 34, a: 0.95, lw: 1.4, c: "0,235,255" },
@@ -1391,23 +1640,23 @@
   ];
   function drawBandWaves(p2, t) {
     if (p2 <= 0.02) return;
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.shadowColor = "rgba(0,230,255,.9)";
+    ctx2.save();
+    ctx2.globalCompositeOperation = "lighter";
+    ctx2.shadowColor = "rgba(0,230,255,.9)";
     const cy = bandY();
     for (const l of LAYERS) {
-      ctx.strokeStyle = `rgba(${l.c},${(l.a * p2 * 0.9).toFixed(3)})`;
-      ctx.lineWidth = l.lw;
-      ctx.shadowBlur = 9 * p2;
-      ctx.beginPath();
-      for (let x = 0; x <= W; x += 3) {
+      ctx2.strokeStyle = `rgba(${l.c},${(l.a * p2 * 0.9).toFixed(3)})`;
+      ctx2.lineWidth = l.lw;
+      ctx2.shadowBlur = 9 * p2;
+      ctx2.beginPath();
+      for (let x = 0; x <= W2; x += 3) {
         const y = cy - Math.sin(x * l.k - t * l.w) * sigEnv(x) * p2 * l.amp;
-        x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        x === 0 ? ctx2.moveTo(x, y) : ctx2.lineTo(x, y);
       }
-      ctx.stroke();
+      ctx2.stroke();
     }
-    ctx.restore();
-    ctx.shadowBlur = 0;
+    ctx2.restore();
+    ctx2.shadowBlur = 0;
   }
   var bolts = [];
   function updateBolts(p2) {
@@ -1419,11 +1668,11 @@
     if (bolts.length >= C.boltMax) return;
     if (Math.random() > over * C.boltRate) return;
     const cell = C.bandCell, cy = bandY();
-    const cols = Math.ceil(W / cell) + 1;
-    const px = pointer.seen ? pointer.x : W / 2;
-    const spread = W * (0.5 - 0.42 * C.boltBias * over);
+    const cols = Math.ceil(W2 / cell) + 1;
+    const px = pointer.seen ? pointer.x : W2 / 2;
+    const spread = W2 * (0.5 - 0.42 * C.boltBias * over);
     let x = px + (Math.random() * 2 - 1) * spread;
-    x = Math.max(0, Math.min(W - 1, x));
+    x = Math.max(0, Math.min(W2 - 1, x));
     const col = Math.round(x / cell);
     const row = 2 + Math.random() * (bandRows - 3) | 0;
     const up = Math.random() < 0.5;
@@ -1441,59 +1690,59 @@
   function drawBolts() {
     if (!bolts.length) return;
     const cell = CFG.splash.bandCell;
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.lineCap = "round";
-    ctx.shadowColor = "rgba(0,220,255,1)";
+    ctx2.save();
+    ctx2.globalCompositeOperation = "lighter";
+    ctx2.lineCap = "round";
+    ctx2.shadowColor = "rgba(0,220,255,1)";
     for (let i = bolts.length - 1; i >= 0; i--) {
       const b = bolts[i];
       const t = b.age / b.life;
       const a = Math.sin((1 - t) * Math.PI * 0.5) * b.bright;
       const dy = b.y1 - b.y0;
       const segs = 3 + (Math.abs(dy) / 9 | 0);
-      ctx.shadowBlur = 6;
-      ctx.strokeStyle = `rgba(190,248,255,${a.toFixed(3)})`;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(b.x, b.y0);
+      ctx2.shadowBlur = 6;
+      ctx2.strokeStyle = `rgba(190,248,255,${a.toFixed(3)})`;
+      ctx2.lineWidth = 1;
+      ctx2.beginPath();
+      ctx2.moveTo(b.x, b.y0);
       for (let k = 1; k < segs; k++) {
         const u = k / segs;
         const r = Math.sin(b.seed + k * 12.9898 + b.age * 3.7) * 43758.5453;
         const j = r - Math.floor(r);
-        ctx.lineTo(b.x + (j * 2 - 1) * 9 * Math.sin(u * Math.PI), b.y0 + dy * u);
+        ctx2.lineTo(b.x + (j * 2 - 1) * 9 * Math.sin(u * Math.PI), b.y0 + dy * u);
       }
-      ctx.lineTo(b.x, b.y1);
-      ctx.stroke();
-      ctx.shadowBlur = 4;
-      ctx.fillStyle = `rgba(225,252,255,${(a * 0.9).toFixed(3)})`;
-      ctx.fillRect(b.x, b.y0, cell - 1, cell - 1);
-      ctx.fillStyle = `rgba(215,250,255,${(a * 0.7).toFixed(3)})`;
-      ctx.fillRect(b.x - 3, b.y1 - 1.5, 7, 3);
+      ctx2.lineTo(b.x, b.y1);
+      ctx2.stroke();
+      ctx2.shadowBlur = 4;
+      ctx2.fillStyle = `rgba(225,252,255,${(a * 0.9).toFixed(3)})`;
+      ctx2.fillRect(b.x, b.y0, cell - 1, cell - 1);
+      ctx2.fillStyle = `rgba(215,250,255,${(a * 0.7).toFixed(3)})`;
+      ctx2.fillRect(b.x - 3, b.y1 - 1.5, 7, 3);
       if ((b.age += kStep()) >= b.life) bolts.splice(i, 1);
     }
-    ctx.restore();
-    ctx.shadowBlur = 0;
+    ctx2.restore();
+    ctx2.shadowBlur = 0;
   }
   function drawBand(p2, wp, t) {
     if (!bandBuffer) buildBand();
     if (bandBuffer && bandBuffer.width > 0)
-      ctx.drawImage(bandBuffer, 0, 0, bandBuffer.width, bandBuffer.height, 0, 0, W, H);
+      ctx2.drawImage(bandBuffer, 0, 0, bandBuffer.width, bandBuffer.height, 0, 0, W2, H2);
     drawBandHeat(p2);
     const cy = bandY();
-    ctx.strokeStyle = "rgba(0,255,255,.92)";
-    ctx.lineWidth = 1.5;
-    ctx.shadowColor = "rgba(0,230,255,1)";
-    ctx.shadowBlur = 12;
-    ctx.beginPath();
-    ctx.moveTo(0, cy + 0.5);
-    ctx.lineTo(W, cy + 0.5);
-    ctx.stroke();
-    ctx.shadowBlur = 0;
+    ctx2.strokeStyle = "rgba(0,255,255,.92)";
+    ctx2.lineWidth = 1.5;
+    ctx2.shadowColor = "rgba(0,230,255,1)";
+    ctx2.shadowBlur = 12;
+    ctx2.beginPath();
+    ctx2.moveTo(0, cy + 0.5);
+    ctx2.lineTo(W2, cy + 0.5);
+    ctx2.stroke();
+    ctx2.shadowBlur = 0;
     drawBandWaves(wp, t);
   }
   function spawnBandFlare(inWindow) {
     const cell = CFG.splash.bandCell, cy = bandY();
-    const cols = Math.ceil(W / cell) + 1;
+    const cols = Math.ceil(W2 / cell) + 1;
     const col = inWindow ? Math.max(0, Math.min(cols - 1, Math.round((box.cx - box.w / 2 + Math.random() * box.w) / cell))) : Math.floor(Math.random() * cols);
     const row = Math.floor(Math.random() * bandRows);
     const r = Math.random();
@@ -1515,8 +1764,8 @@
     if (Math.random() < kOdds(CFG.splash.bandFlare)) spawnBandFlare(false);
     if (Math.random() < kOdds(0.55 * p2)) spawnBandFlare(true);
     const cell = CFG.splash.bandCell;
-    ctx.shadowColor = "rgba(0,230,255,1)";
-    ctx.shadowBlur = 6;
+    ctx2.shadowColor = "rgba(0,230,255,1)";
+    ctx2.shadowBlur = 6;
     for (let i = bandFlares.length - 1; i >= 0; i--) {
       const f = bandFlares[i], t = f.age / f.life;
       let br;
@@ -1527,12 +1776,12 @@
       } else br = (Math.random() < 0.65 ? 1 : 0) * Math.sin(t * Math.PI);
       const a = Math.max(0, Math.min(1, br)) * f.maxA;
       if (a > 0.02) {
-        ctx.fillStyle = `rgba(220,250,255,${a.toFixed(3)})`;
-        ctx.fillRect(f.x, f.y, cell - 1, cell - 1);
+        ctx2.fillStyle = `rgba(220,250,255,${a.toFixed(3)})`;
+        ctx2.fillRect(f.x, f.y, cell - 1, cell - 1);
       }
       if ((f.age += kStep()) >= f.life) bandFlares.splice(i, 1);
     }
-    ctx.shadowBlur = 0;
+    ctx2.shadowBlur = 0;
   }
   function inkColour(p2) {
     const a = [0, 190, 235], b = [175, 248, 255];
@@ -1547,48 +1796,48 @@
     }
     const w = box.w;
     const base = Math.max(1.3, w * 52e-4);
-    ctx.save();
-    ctx.globalAlpha = 0.22 + 0.34 * p2;
-    drawTo(ctx, box.cx, box.cy, w, writeU, {
+    ctx2.save();
+    ctx2.globalAlpha = 0.22 + 0.34 * p2;
+    drawTo(ctx2, box.cx, box.cy, w, writeU, {
       color: inkColour(p2),
       width: base * 1.7,
       glow: "rgba(0,215,255,.95)",
       blur: 16 + 66 * Math.pow(p2, 1.3)
     });
-    ctx.globalAlpha = 0.6 + 0.4 * p2;
-    head = drawTo(ctx, box.cx, box.cy, w, writeU, {
+    ctx2.globalAlpha = 0.6 + 0.4 * p2;
+    head = drawTo(ctx2, box.cx, box.cy, w, writeU, {
       color: inkColour(p2),
       width: base,
       glow: "rgba(0,215,255,.95)",
       blur: 3 + 16 * p2
     });
     if (p2 > 0.32) {
-      ctx.globalAlpha = (p2 - 0.32) / 0.68 * 0.8;
-      drawTo(ctx, box.cx, box.cy, w, writeU, {
+      ctx2.globalAlpha = (p2 - 0.32) / 0.68 * 0.8;
+      drawTo(ctx2, box.cx, box.cy, w, writeU, {
         color: "rgb(190,250,255)",
         width: base * 0.55
       });
     }
-    ctx.restore();
+    ctx2.restore();
     if (writeU < 1 && head) drawHead(head[0], head[1]);
   }
   function drawHead(x, y) {
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    const g = ctx.createRadialGradient(x, y, 0, x, y, 22);
+    ctx2.save();
+    ctx2.globalCompositeOperation = "lighter";
+    const g = ctx2.createRadialGradient(x, y, 0, x, y, 22);
     g.addColorStop(0, "rgba(225,253,255,.98)");
     g.addColorStop(0.16, "rgba(120,240,255,.72)");
     g.addColorStop(0.45, "rgba(0,190,245,.26)");
     g.addColorStop(1, "rgba(0,120,210,0)");
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, y, 22, 0, 6.283);
-    ctx.fill();
-    ctx.fillStyle = "rgba(240,255,255,.95)";
-    ctx.beginPath();
-    ctx.arc(x, y, 1.8, 0, 6.283);
-    ctx.fill();
-    ctx.restore();
+    ctx2.fillStyle = g;
+    ctx2.beginPath();
+    ctx2.arc(x, y, 22, 0, 6.283);
+    ctx2.fill();
+    ctx2.fillStyle = "rgba(240,255,255,.95)";
+    ctx2.beginPath();
+    ctx2.arc(x, y, 1.8, 0, 6.283);
+    ctx2.fill();
+    ctx2.restore();
   }
   var arcs = [];
   function spawnArc() {
@@ -1620,10 +1869,10 @@
   }
   function drawArcs() {
     if (!arcs.length) return;
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.lineCap = "round";
-    ctx.shadowColor = "rgba(0,220,255,1)";
+    ctx2.save();
+    ctx2.globalCompositeOperation = "lighter";
+    ctx2.lineCap = "round";
+    ctx2.shadowColor = "rgba(0,220,255,1)";
     for (let i = arcs.length - 1; i >= 0; i--) {
       const a = arcs[i];
       const t = a.age / a.life;
@@ -1632,28 +1881,28 @@
       const len = Math.hypot(dx, dy) || 1;
       const nx = -dy / len, ny = dx / len;
       const segs = 4 + (len / 8 | 0);
-      ctx.shadowBlur = 7;
-      ctx.strokeStyle = `rgba(195,250,255,${(al * 0.92).toFixed(3)})`;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(a.x0, a.y0);
+      ctx2.shadowBlur = 7;
+      ctx2.strokeStyle = `rgba(195,250,255,${(al * 0.92).toFixed(3)})`;
+      ctx2.lineWidth = 1;
+      ctx2.beginPath();
+      ctx2.moveTo(a.x0, a.y0);
       for (let k = 1; k < segs; k++) {
         const u = k / segs;
         const r = Math.sin(a.seed + k * 12.9898 + a.age * 3.7) * 43758.5453;
         const j = r - Math.floor(r);
         const off2 = (j * 2 - 1) * len * 0.18 * Math.sin(u * Math.PI);
-        ctx.lineTo(a.x0 + dx * u + nx * off2, a.y0 + dy * u + ny * off2);
+        ctx2.lineTo(a.x0 + dx * u + nx * off2, a.y0 + dy * u + ny * off2);
       }
-      ctx.lineTo(a.x1, a.y1);
-      ctx.stroke();
-      ctx.shadowBlur = 4;
-      ctx.fillStyle = `rgba(215,252,255,${(al * 0.6).toFixed(3)})`;
-      ctx.fillRect(a.x0 - 1, a.y0 - 1, 2.4, 2.4);
-      ctx.fillRect(a.x1 - 1, a.y1 - 1, 2.4, 2.4);
+      ctx2.lineTo(a.x1, a.y1);
+      ctx2.stroke();
+      ctx2.shadowBlur = 4;
+      ctx2.fillStyle = `rgba(215,252,255,${(al * 0.6).toFixed(3)})`;
+      ctx2.fillRect(a.x0 - 1, a.y0 - 1, 2.4, 2.4);
+      ctx2.fillRect(a.x1 - 1, a.y1 - 1, 2.4, 2.4);
       if ((a.age += kStep()) >= a.life) arcs.splice(i, 1);
     }
-    ctx.restore();
-    ctx.shadowBlur = 0;
+    ctx2.restore();
+    ctx2.shadowBlur = 0;
   }
   var sparks = [];
   var cuts = [];
@@ -1783,35 +2032,35 @@
     return [255 - 115 * k, 60 - 60 * k, 30 - 20 * k];
   }
   function drawSparks() {
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.lineCap = "round";
+    ctx2.save();
+    ctx2.globalCompositeOperation = "lighter";
+    ctx2.lineCap = "round";
     for (const c of cuts) {
       if (c.warm <= 0.02) continue;
       const r = 2 + 5 * c.warm;
-      const g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, r * 2.6);
+      const g = ctx2.createRadialGradient(c.x, c.y, 0, c.x, c.y, r * 2.6);
       g.addColorStop(0, `rgba(200,250,255,${(0.95 * c.warm).toFixed(3)})`);
       g.addColorStop(0.3, `rgba(40,220,255,${(0.55 * c.warm).toFixed(3)})`);
       g.addColorStop(1, "rgba(0,120,220,0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(c.x, c.y, r * 2.6, 0, 6.283);
-      ctx.fill();
+      ctx2.fillStyle = g;
+      ctx2.beginPath();
+      ctx2.arc(c.x, c.y, r * 2.6, 0, 6.283);
+      ctx2.fill();
     }
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i];
       const t = s.age / s.life;
       const a = (1 - t) * (1 - t * 0.4);
       const [r, g, b] = s.hot ? hotColour(t) : sparkColour(t);
-      ctx.strokeStyle = `rgba(${r | 0},${g | 0},${b | 0},${a.toFixed(3)})`;
-      ctx.lineWidth = s.w;
-      ctx.beginPath();
-      ctx.moveTo(s.x - s.vx * 1.7, s.y - s.vy * 1.7);
-      ctx.lineTo(s.x, s.y);
-      ctx.stroke();
+      ctx2.strokeStyle = `rgba(${r | 0},${g | 0},${b | 0},${a.toFixed(3)})`;
+      ctx2.lineWidth = s.w;
+      ctx2.beginPath();
+      ctx2.moveTo(s.x - s.vx * 1.7, s.y - s.vy * 1.7);
+      ctx2.lineTo(s.x, s.y);
+      ctx2.stroke();
       if (t < 0.5) {
-        ctx.fillStyle = s.hot ? `rgba(255,236,220,${(a * (1 - t * 2) * 0.9).toFixed(3)})` : `rgba(200,250,255,${(a * (1 - t * 2) * 0.8).toFixed(3)})`;
-        ctx.fillRect(s.x - s.w * 0.5, s.y - s.w * 0.5, s.w * 1.3, s.w * 1.3);
+        ctx2.fillStyle = s.hot ? `rgba(255,236,220,${(a * (1 - t * 2) * 0.9).toFixed(3)})` : `rgba(200,250,255,${(a * (1 - t * 2) * 0.8).toFixed(3)})`;
+        ctx2.fillRect(s.x - s.w * 0.5, s.y - s.w * 0.5, s.w * 1.3, s.w * 1.3);
       }
       const k = kStep();
       s.x += s.vx * k;
@@ -1823,9 +2072,9 @@
         s.forked = true;
         forkSpark(s);
       }
-      if ((s.age += kStep()) >= s.life || s.y > H + 40) sparks.splice(i, 1);
+      if ((s.age += kStep()) >= s.life || s.y > H2 + 40) sparks.splice(i, 1);
     }
-    ctx.restore();
+    ctx2.restore();
   }
   function fire() {
     if (firing || !live) return;
@@ -1858,6 +2107,10 @@
   }
   function popRelease(now) {
     const P2 = CFG.splash.pop, R2 = P2.ring, B = P2.burst;
+    if (CFG.splash.seek) {
+      seekFrom = now + (CFG.splash.seek.delayMs || 0);
+      seekVolley = false;
+    }
     if (R2) {
       rings.push({ t0: now, a: 1 });
       if (R2.second) rings.push({ t0: now + (R2.delay || 0), a: R2.second });
@@ -1898,13 +2151,184 @@
       }
     }
   }
+  var seekers = [];
+  var seekFrom = 0;
+  var seekVolley = false;
+  var wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  function spawnSeeker() {
+    const S = CFG.splash.seek, b = btnBox();
+    const tg = target2();
+    if (!tg) return;
+    let x, y, a;
+    const r = Math.random();
+    if (r < 0.7) {
+      x = b.cx + (Math.random() - 0.5) * b.w;
+      y = b.cy - b.h / 2;
+      a = -Math.PI / 2 + (Math.random() - 0.5) * 1.4;
+    } else if (r < 0.85) {
+      x = b.cx - b.w / 2;
+      y = b.cy + (Math.random() - 0.5) * b.h;
+      a = -Math.PI / 2 - 0.9 - Math.random() * 0.5;
+    } else {
+      x = b.cx + b.w / 2;
+      y = b.cy + (Math.random() - 0.5) * b.h;
+      a = -Math.PI / 2 + 0.9 + Math.random() * 0.5;
+    }
+    seekers.push({
+      pts: [[x, y]],
+      a,
+      tx: tg.x,
+      ty: tg.y,
+      n: 0,
+      max: S.maxSteps,
+      child: false,
+      quit: Math.random() < S.fizzle ? 8 + Math.random() * 16 : 0,
+      state: "grow",
+      t: 0
+    });
+  }
+  function strike(q, x, y) {
+    const S = CFG.splash.seek;
+    q.state = "strike";
+    q.t = 0;
+    heatAt(x, y);
+    for (let i = 0; i < (S.sparks || 0); i++) {
+      const ang2 = Math.PI / 2 + (Math.random() - 0.5) * 2.4;
+      const spd = 2 + Math.random() * 6;
+      sparks.push({
+        x,
+        y,
+        vx: Math.cos(ang2) * spd,
+        vy: Math.sin(ang2) * spd * 0.6 - 2,
+        age: 0,
+        life: 8 + Math.random() * 14,
+        w: 0.6 + Math.random() * 0.9,
+        hot: true,
+        fork: false,
+        forked: false
+      });
+    }
+  }
+  function updateSeekers(now) {
+    const S = CFG.splash.seek;
+    if (!S) return;
+    if (seekFrom && now >= seekFrom && fuseLive) {
+      if (!seekVolley) {
+        seekVolley = true;
+        for (let i = 0; i < (S.volley || 0); i++) spawnSeeker();
+      }
+      const mains = seekers.reduce((n, q) => n + (!q.child && q.state === "grow" ? 1 : 0), 0);
+      if (mains < S.max && Math.random() < kOdds(S.rate)) spawnSeeker();
+    }
+    const k = kStep();
+    for (let i = seekers.length - 1; i >= 0; i--) {
+      const q = seekers[i];
+      if (q.state === "grow") {
+        const steps = kCount(S.speed);
+        for (let j = 0; j < steps && q.state === "grow"; j++) {
+          const [x, y] = q.pts[q.pts.length - 1];
+          if (q.child) {
+            q.a += (Math.random() - 0.5) * 2 * S.jitter * 1.3 + wrapA(-Math.PI / 2 - q.a) * 0.04;
+          } else {
+            const pull = S.pull[0] + (S.pull[1] - S.pull[0]) * Math.min(1, q.n / 18);
+            q.a += wrapA(Math.atan2(q.ty - y, q.tx - x) - q.a) * pull + (Math.random() - 0.5) * 2 * S.jitter;
+          }
+          const len = S.step[0] + Math.random() * (S.step[1] - S.step[0]);
+          let nx = x + Math.cos(q.a) * len, ny = y + Math.sin(q.a) * len;
+          q.n++;
+          if (!q.child) {
+            if (inkAt(nx, ny)) {
+              q.pts.push([nx, ny]);
+              strike(q, nx, ny);
+              break;
+            }
+            if (Math.hypot(q.tx - nx, q.ty - ny) < len) {
+              q.pts.push([q.tx, q.ty]);
+              strike(q, q.tx, q.ty);
+              break;
+            }
+          }
+          q.pts.push([nx, ny]);
+          if (Math.random() < S.branch && seekers.length < 40) {
+            seekers.push({
+              pts: [[nx, ny]],
+              a: q.a + (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.6),
+              n: 0,
+              max: 4 + Math.random() * 8,
+              child: true,
+              state: "grow",
+              t: 0
+            });
+          }
+          const over = !q.child && ny < q.ty - 60;
+          if (over || q.quit && q.n >= q.quit || q.n >= q.max || ny < -20 || nx < -20 || nx > W2 + 20) {
+            q.state = "fade";
+            q.t = 0;
+          }
+        }
+      } else if (q.state === "strike") {
+        if ((q.t += k) >= S.strikeFrames) {
+          q.state = "fade";
+          q.t = 0;
+        }
+      } else if ((q.t += k) >= S.fadeFrames) seekers.splice(i, 1);
+    }
+  }
+  function drawSeekers() {
+    const S = CFG.splash.seek;
+    if (!S || !seekers.length) return;
+    ctx2.save();
+    ctx2.globalCompositeOperation = "lighter";
+    ctx2.lineJoin = "round";
+    ctx2.lineCap = "round";
+    for (const q of seekers) {
+      if (q.pts.length < 2) continue;
+      let a, core, cw;
+      if (q.state === "grow") {
+        a = q.child ? 0.32 : 0.55;
+        core = "255,150,120";
+        cw = 1;
+      } else if (q.state === "strike") {
+        a = 1 - 0.25 * (q.t / S.strikeFrames);
+        core = "255,232,218";
+        cw = 1.5;
+      } else {
+        a = (q.child ? 0.32 : 0.6) * (1 - q.t / S.fadeFrames);
+        core = "255,140,110";
+        cw = 1;
+      }
+      if (a <= 0.01) continue;
+      const pts = q.pts.map(([x, y], i) => i === 0 || i === q.pts.length - 1 ? [x, y] : [x + (Math.random() - 0.5) * 2.4, y + (Math.random() - 0.5) * 2.4]);
+      const wide = q.state === "strike" ? 1.6 : 1;
+      for (const [lw, al, col] of [[6 * wide, 0.1, "255,40,30"], [2.4 * wide, 0.36, "255,80,55"], [cw, 1, core]]) {
+        ctx2.strokeStyle = `rgba(${col},${(a * al).toFixed(3)})`;
+        ctx2.lineWidth = lw;
+        ctx2.beginPath();
+        ctx2.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx2.lineTo(pts[i][0], pts[i][1]);
+        ctx2.stroke();
+      }
+      const [hx, hy] = q.pts[q.pts.length - 1];
+      if (q.state !== "fade") {
+        const r = q.state === "strike" ? 14 : 4;
+        const g = ctx2.createRadialGradient(hx, hy, 0, hx, hy, r);
+        g.addColorStop(0, `rgba(255,236,220,${(a * 0.9).toFixed(3)})`);
+        g.addColorStop(1, "rgba(255,60,40,0)");
+        ctx2.fillStyle = g;
+        ctx2.beginPath();
+        ctx2.arc(hx, hy, r, 0, 6.2832);
+        ctx2.fill();
+      }
+    }
+    ctx2.restore();
+  }
   function drawRings(now) {
     const R2 = CFG.splash.pop && CFG.splash.pop.ring;
     if (!R2 || !rings.length) return;
     const b = btnBox();
-    const r0 = b.w * 0.5, r1 = Math.max(W, H) * (R2.reach || 0.4);
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
+    const r0 = b.w * 0.5, r1 = Math.max(W2, H2) * (R2.reach || 0.4);
+    ctx2.save();
+    ctx2.globalCompositeOperation = "lighter";
     for (let i = rings.length - 1; i >= 0; i--) {
       const q = rings[i];
       const u = (now - q.t0) / R2.ms;
@@ -1918,14 +2342,14 @@
       const a = q.a * Math.pow(1 - u, 1.6);
       const w = R2.width || 3;
       for (const [lw, al, col] of [[w * 7, 0.1, "255,40,30"], [w * 2.6, 0.32, "255,70,45"], [w * (1 - 0.6 * u), 1, "255,215,195"]]) {
-        ctx.strokeStyle = `rgba(${col},${(a * al).toFixed(3)})`;
-        ctx.lineWidth = lw;
-        ctx.beginPath();
-        ctx.ellipse(b.cx, b.cy, rad, rad * 0.92, 0, 0, 6.2832);
-        ctx.stroke();
+        ctx2.strokeStyle = `rgba(${col},${(a * al).toFixed(3)})`;
+        ctx2.lineWidth = lw;
+        ctx2.beginPath();
+        ctx2.ellipse(b.cx, b.cy, rad, rad * 0.92, 0, 0, 6.2832);
+        ctx2.stroke();
       }
     }
-    ctx.restore();
+    ctx2.restore();
   }
   function paintFlash(now) {
     const F = CFG.splash.pop && CFG.splash.pop.flash;
@@ -1954,7 +2378,7 @@
       else if (onDone) onDone();
     })();
   }
-  function frame(now) {
+  function frame2(now) {
     if (popAt && !reduced) {
       const stop2 = CFG.splash.pop && CFG.splash.pop.hitStopMs || 0;
       if (now - popAt < stop2) {
@@ -1972,8 +2396,8 @@
     const p2 = power;
     if (!firing) updateLoop(p2);
     const wp = loopOn ? Math.max(p2, CFG.splash.waveFloor) : p2;
-    ctx.fillStyle = "#04070b";
-    ctx.fillRect(0, 0, W, H);
+    ctx2.fillStyle = "#04070b";
+    ctx2.fillRect(0, 0, W2, H2);
     drawBand(p2, wp, now * 0.06);
     if (!reduced) drawBandFlares(p2);
     updateBolts(p2);
@@ -1989,6 +2413,8 @@
       paintFuse(now);
     } else paintChrome(p2);
     if (!reduced) {
+      updateSeekers(now);
+      drawSeekers();
       drawRings(now);
       paintFlash(now);
     }
@@ -2000,17 +2426,17 @@
   var chargeEl = null;
   var lockEl = null;
   var orb = null;
-  var octx = null;
+  var octx2 = null;
   var fq = null;
   var fctx = null;
   var chargeShown = 0;
-  var frame2 = 0;
-  function init2(root) {
+  var frame3 = 0;
+  function init3(root) {
     cells = [...root.querySelectorAll("#battery .cell")];
     chargeEl = root.querySelector("#chargeval");
     lockEl = root.querySelector("#lockval");
     orb = root.querySelector("#orb");
-    octx = orb.getContext("2d");
+    octx2 = orb.getContext("2d");
     fq = root.querySelector("#freq");
     fctx = fq.getContext("2d");
     chargeShown = CFG.splash.baseCharge;
@@ -2028,12 +2454,12 @@
   function frameAll(p2, firing2) {
     readout(p2);
     drawFreq(p2, firing2);
-    drawOrb(frame2 += kStep());
+    drawOrb(frame3 += kStep());
   }
   function readout(p2) {
     const base = CFG.splash.baseCharge;
-    const target3 = base + (100 - base) * p2;
-    chargeShown += (target3 - chargeShown) * kEase(0.12);
+    const target4 = base + (100 - base) * p2;
+    chargeShown += (target4 - chargeShown) * kEase(0.12);
     chargeEl.textContent = Math.round(chargeShown);
     const filled = chargeShown / 100 * cells.length;
     cells.forEach((el3, i) => {
@@ -2280,7 +2706,7 @@
     const w = orb.width, h2 = orb.height;
     const o = { x: w / 2, y: h2 / 2 };
     const r = Math.min(w, h2) * 0.21 * (1 + Math.sin(t * 0.04) * O.breathe);
-    const g = octx;
+    const g = octx2;
     g.clearRect(0, 0, w, h2);
     const haloR = r * 4.2;
     const halo = g.createRadialGradient(o.x, o.y, r * 0.95, o.x, o.y, haloR);
@@ -2459,7 +2885,7 @@
   ];
   var RGB = "0,240,255";
   var SCENE = 300;
-  var host = null;
+  var host2 = null;
   var wrap = null;
   var scene = null;
   var cube = null;
@@ -2600,10 +3026,10 @@
       g.fillRect(0, 0, S, S);
     }
   };
-  function init3(hostEl) {
-    host = hostEl;
-    if (!host) return;
-    host.innerHTML = "";
+  function init4(hostEl) {
+    host2 = hostEl;
+    if (!host2) return;
+    host2.innerHTML = "";
     wrap = document.createElement("div");
     wrap.className = "cube-scale";
     scene = document.createElement("div");
@@ -2612,7 +3038,7 @@
     cube.className = "cube3";
     scene.appendChild(cube);
     wrap.appendChild(scene);
-    host.appendChild(wrap);
+    host2.appendChild(wrap);
     faceEls = [];
     faces = [];
     for (let i = 0; i < NFACE; i++) {
@@ -2628,8 +3054,8 @@
     resize();
   }
   function resize() {
-    if (!host || !cube) return;
-    const v = parseInt(getComputedStyle(host).getPropertyValue("--cs"), 10);
+    if (!host2 || !cube) return;
+    const v = parseInt(getComputedStyle(host2).getPropertyValue("--cs"), 10);
     if (v) {
       PX = v;
       sized = true;
@@ -2647,7 +3073,7 @@
       el3.style.borderColor = "rgba(" + RGB + "," + (0.3 + 0.7 * a).toFixed(3) + ")";
     }
   }
-  function frame3(now) {
+  function frame4(now) {
     if (!cube) return;
     if (!sized) {
       resize();
@@ -2797,7 +3223,7 @@
   var out = 0;
   var pegFrames = 0;
   var quietFrames = 0;
-  function frame4() {
+  function frame5() {
     const V = CFG.voice || {};
     const sm = (V.smooth == null ? 50 : V.smooth) / 100;
     if (!playing()) {
@@ -2861,118 +3287,6 @@
     out += (norm - out) * kEase(0.1 + (1 - sm) * 0.55);
     level = Math.max(0, Math.min(1, out));
     return level;
-  }
-
-  // js/nameglitch.js
-  var host2 = null;
-  var cv2 = null;
-  var ctx2 = null;
-  var off = null;
-  var octx2 = null;
-  var W2 = 0;
-  var H2 = 0;
-  var DPR2 = 1;
-  var ready = false;
-  var t0 = 0;
-  var TEXT = () => CFG.domain;
-  var INK = "#ff4a3d";
-  function hash(n) {
-    const s = Math.sin(n * 12.9898) * 43758.5453;
-    return (s - Math.floor(s)) * 2 - 1;
-  }
-  function vnoise(x) {
-    const i = Math.floor(x), f = x - i;
-    const u = f * f * (3 - 2 * f);
-    return hash(i) * (1 - u) + hash(i + 1) * u;
-  }
-  function init4(el3) {
-    host2 = el3;
-    if (!host2) return;
-    cv2 = document.createElement("canvas");
-    cv2.className = "name-plate";
-    cv2.setAttribute("aria-hidden", "true");
-    host2.appendChild(cv2);
-    ctx2 = cv2.getContext("2d");
-    off = document.createElement("canvas");
-    octx2 = off.getContext("2d");
-    t0 = performance.now();
-    measure();
-  }
-  function measure() {
-    if (!host2 || !cv2) return;
-    const r = host2.getBoundingClientRect();
-    if (r.width < 8 || r.height < 8) {
-      ready = false;
-      return;
-    }
-    DPR2 = Math.min(window.devicePixelRatio || 1, 2);
-    const padX = Math.round(r.height * 0.5);
-    W2 = Math.round(r.width) + padX * 2;
-    H2 = Math.round(r.height * 1.5);
-    cv2.width = W2 * DPR2;
-    cv2.height = H2 * DPR2;
-    cv2.style.width = W2 + "px";
-    cv2.style.height = H2 + "px";
-    cv2.style.left = -padX + "px";
-    cv2.style.top = Math.round((r.height - H2) / 2) + "px";
-    off.width = cv2.width;
-    off.height = cv2.height;
-    const cs = getComputedStyle(host2);
-    const g = octx2;
-    g.setTransform(DPR2, 0, 0, DPR2, 0, 0);
-    g.clearRect(0, 0, W2, H2);
-    g.font = cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.letterSpacing = cs.letterSpacing;
-    g.shadowBlur = 0;
-    g.fillStyle = INK;
-    g.fillText(TEXT(), W2 / 2, H2 / 2);
-    ready = true;
-  }
-  var burstUntil = 0;
-  var nextBurst = 0;
-  var burstAmp = 0;
-  var burstSeed = 0;
-  function gate(t) {
-    if (t > burstUntil) {
-      if (t > nextBurst) {
-        burstUntil = t + 0.06 + Math.random() * 0.22;
-        nextBurst = burstUntil + 0.14 + Math.random() * 1.5;
-        burstAmp = 0.55 + Math.random() * 0.85;
-        burstSeed = Math.random() * 1e3;
-      }
-      return 0;
-    }
-    return burstAmp;
-  }
-  function frame5(now) {
-    if (!ready) return;
-    const t = (now - t0) / 1e3;
-    ctx2.setTransform(1, 0, 0, 1, 0, 0);
-    ctx2.clearRect(0, 0, cv2.width, cv2.height);
-    const band = Math.max(1, Math.round(DPR2));
-    const rows = Math.ceil(cv2.height / band);
-    const px = DPR2;
-    const amp = gate(t);
-    const slabTop = amp > 0 ? (vnoise(burstSeed) * 0.5 + 0.5) * cv2.height : 0;
-    const slabH = amp > 0 ? cv2.height * (0.16 + 0.62 * Math.abs(vnoise(burstSeed + 7))) : 0;
-    for (let i = 0; i < rows; i++) {
-      const y = i * band;
-      let dx = 0;
-      if (amp > 0 && y >= slabTop && y < slabTop + slabH) {
-        dx = hash(y * 0.37 + burstSeed + Math.floor(t * 110)) * amp * 5.4 * px;
-        if (hash(y + burstSeed * 3) > 0.9) dx += hash(y - burstSeed) * amp * 22 * px;
-      }
-      if (dx === 0 && hash(y * 0.91 + Math.floor(t * 10)) > 0.995) dx = px * 2 * (hash(y + t) > 0 ? 1 : -1);
-      if (dx === 0) ctx2.drawImage(off, 0, y, cv2.width, band, 0, y, cv2.width, band);
-      else ctx2.drawImage(off, 0, y, cv2.width, band, dx, y, cv2.width, band);
-    }
-    ctx2.globalCompositeOperation = "destination-out";
-    ctx2.fillStyle = "rgba(0,0,0,.62)";
-    const step2 = Math.max(2, Math.round(3 * DPR2));
-    for (let y = 0; y < cv2.height; y += step2) ctx2.fillRect(0, y, cv2.width, 1);
-    ctx2.globalCompositeOperation = "source-over";
   }
 
   // js/shell.js
@@ -4101,7 +4415,7 @@
       )
     );
     host4.append(lb);
-    function apply(data, origin) {
+    function apply(data, origin2) {
       status.set("validating manifest\u2026", "info", 60);
       const n = normalize(data);
       st.g = n;
@@ -4111,7 +4425,7 @@
       renderGrid();
       const total = n.albums.reduce((s, a) => s + a.images.length, 0);
       status.set(
-        n.albums.length + " album" + (n.albums.length === 1 ? "" : "s") + " \xB7 " + total + " image" + (total === 1 ? "" : "s") + (n.updated ? " \xB7 updated " + n.updated : "") + (origin ? " \xB7 " + origin : "") + (n.warnings.length ? " \xB7 " + n.warnings.length + " warning(s), see console" : ""),
+        n.albums.length + " album" + (n.albums.length === 1 ? "" : "s") + " \xB7 " + total + " image" + (total === 1 ? "" : "s") + (n.updated ? " \xB7 updated " + n.updated : "") + (origin2 ? " \xB7 " + origin2 : "") + (n.warnings.length ? " \xB7 " + n.warnings.length + " warning(s), see console" : ""),
         n.warnings.length ? "warn" : "ok",
         100
       );
@@ -4954,7 +5268,7 @@
       }
     }) : null;
     if (ro) ro.observe(week);
-    async function boot2(planData, origin) {
+    async function boot2(planData, origin2) {
       status.set("fetching course catalog\u2026", "info", 35);
       const terms = planData.terms || [];
       const sources = [...new Set(terms.map((t) => t.catalog && t.catalog.source || "data/gallery.json"))];
@@ -4996,7 +5310,7 @@
       changed(false);
       status.set("rendering\u2026", "info", 90);
       renderAll();
-      status.set(st.term.title + (st.term.dates ? " \xB7 " + st.term.dates : "") + " \xB7 " + st.term.picks.length + " courses" + (origin ? " \xB7 " + origin : "") + (plan.warnings.length ? " \xB7 " + plan.warnings.length + " warning(s), see console" : "") + (st.draft ? " \xB7 local draft applied" : ""), plan.warnings.length ? "warn" : "ok", 100);
+      status.set(st.term.title + (st.term.dates ? " \xB7 " + st.term.dates : "") + " \xB7 " + st.term.picks.length + " courses" + (origin2 ? " \xB7 " + origin2 : "") + (plan.warnings.length ? " \xB7 " + plan.warnings.length + " warning(s), see console" : "") + (st.draft ? " \xB7 local draft applied" : ""), plan.warnings.length ? "warn" : "ok", 100);
     }
     termSel.addEventListener("change", () => {
       st.term = st.plan.terms.find((t) => t.id === termSel.value);
@@ -5222,7 +5536,7 @@
   var toolCards = [];
   var ang = 0;
   var vel = 0;
-  var target2 = null;
+  var target3 = null;
   var snapping = false;
   var dragging = false;
   var moved = 0;
@@ -5442,7 +5756,7 @@
   var stepAng = () => 360 / N();
   var facing = () => (Math.round(-ang / stepAng()) % N() + N()) % N();
   function swingTo(i) {
-    target2 = -i * stepAng();
+    target3 = -i * stepAng();
     snapping = true;
     vel = 0;
     mark(i);
@@ -5614,13 +5928,13 @@
         if (Math.abs(vel) < 0.02) vel = 0;
       }
     }
-    if (snapping && target2 !== null) {
-      let d = target2 - ang;
+    if (snapping && target3 !== null) {
+      let d = target3 - ang;
       while (d > 180) d -= 360;
       while (d < -180) d += 360;
       ang += d * kEase(0.16);
       if (Math.abs(d) < 0.15) {
-        ang = target2;
+        ang = target3;
         snapping = false;
       }
     }
@@ -5646,7 +5960,7 @@
     openTool = null;
     ang = 0;
     vel = 0;
-    target2 = null;
+    target3 = null;
     snapping = false;
     expanded = 0;
     lastFace = -1;
@@ -5789,10 +6103,10 @@
     requestAnimationFrame(loop);
   }
   function tick2(now) {
-    drive(frame4(), playing());
+    drive(frame5(), playing());
     if (act === 1) {
-      frameAll(frame(now), isFiring());
-      frame5(now);
+      frameAll(frame2(now), isFiring());
+      frame(now);
     } else {
       const e = Math.min(TOTAL, now - t02);
       frame6(e);
@@ -5817,7 +6131,7 @@
       boot(p("DECK", e), p("PRINT", e), p("CARDS", e), p("LIVE", e));
       frame7(now);
       if (didPlacard) drawPlacardFrame(now);
-      frame3(now);
+      frame4(now);
     }
   }
   var preEl = $3("#preload");
@@ -5846,11 +6160,11 @@
       await load();
     } catch (e) {
     }
-    init($3("#splash-canvas"), $3("#enterBtn"), $3("#sitename"), $3("#splash-wipe"));
+    init2($3("#splash-canvas"), $3("#enterBtn"), $3("#sitename"), $3("#splash-wipe"));
     onEnter(enter2);
-    init4($3("#sitename"));
-    init2($3("#power"));
-    init3($3("#pelagic-dock"));
+    init($3("#sitename"));
+    init3($3("#power"));
+    init4($3("#pelagic-dock"));
     init5($3("#term"));
     init6();
     init7();

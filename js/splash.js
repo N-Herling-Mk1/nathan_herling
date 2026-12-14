@@ -22,6 +22,7 @@ import { CFG } from './config.js';
 import * as sig from './signature.js';
 import * as audio from './audio.js';
 import { kStep, kDecay, kEase, kOdds, kCount } from './clock.js';
+import * as nameplate from './nameglitch.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -79,6 +80,7 @@ export function reset() {
   wipeEl.style.right = '100%';
   fuseStart = 0; fuseArcs.length = 0; fuseLive = false;
   popAt = 0; popFrozen = false; popReleased = false; rings.length = 0;
+  seekers.length = 0; seekFrom = 0; seekVolley = false; nameplate.cool();
   if (flashEl) flashEl.style.opacity = '0';
   btn.classList.remove('blown');
   btn.style.cssText = '';
@@ -925,6 +927,7 @@ function btnBox() {
 
 function popRelease(now) {
   const P = CFG.splash.pop, R = P.ring, B = P.burst;
+  if (CFG.splash.seek) { seekFrom = now + (CFG.splash.seek.delayMs || 0); seekVolley = false; }
   if (R) {
     rings.push({ t0: now, a: 1 });
     if (R.second) rings.push({ t0: now + (R.delay || 0), a: R.second });
@@ -951,6 +954,123 @@ function popRelease(now) {
       });
     }
   }
+}
+
+/* ---- SEEKERS: leaders that hunt from the blown plate up to the name ----
+   (CFG.splash.seek). Main leaders carry a target on a glyph underside and steer
+   toward it more firmly the longer they live; children are dead-end side
+   branches with no target. States: grow -> strike (main only) -> fade. */
+const seekers = [];
+let seekFrom = 0, seekVolley = false;
+
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+function spawnSeeker() {
+  const S = CFG.splash.seek, b = btnBox();
+  const tg = nameplate.target();
+  if (!tg) return;
+  let x, y, a;
+  const r = Math.random();
+  if (r < 0.7)       { x = b.cx + (Math.random() - 0.5) * b.w; y = b.cy - b.h / 2; a = -Math.PI / 2 + (Math.random() - 0.5) * 1.4; }
+  else if (r < 0.85) { x = b.cx - b.w / 2; y = b.cy + (Math.random() - 0.5) * b.h; a = -Math.PI / 2 - 0.9 - Math.random() * 0.5; }
+  else               { x = b.cx + b.w / 2; y = b.cy + (Math.random() - 0.5) * b.h; a = -Math.PI / 2 + 0.9 + Math.random() * 0.5; }
+  seekers.push({ pts: [[x, y]], a, tx: tg.x, ty: tg.y, n: 0, max: S.maxSteps, child: false,
+                 quit: Math.random() < S.fizzle ? 8 + Math.random() * 16 : 0,
+                 state: 'grow', t: 0 });
+}
+
+function strike(q, x, y) {
+  const S = CFG.splash.seek;
+  q.state = 'strike'; q.t = 0;
+  nameplate.heatAt(x, y);
+  for (let i = 0; i < (S.sparks || 0); i++) {
+    const ang = Math.PI / 2 + (Math.random() - 0.5) * 2.4;      // pops back down off the letter
+    const spd = 2 + Math.random() * 6;
+    sparks.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd * 0.6 - 2,
+                  age: 0, life: 8 + Math.random() * 14, w: 0.6 + Math.random() * 0.9,
+                  hot: true, fork: false, forked: false });
+  }
+}
+
+function updateSeekers(now) {
+  const S = CFG.splash.seek;
+  if (!S) return;
+  // launch: a volley right after the pop, then a trickle until the wipe
+  if (seekFrom && now >= seekFrom && fuseLive) {
+    if (!seekVolley) { seekVolley = true; for (let i = 0; i < (S.volley || 0); i++) spawnSeeker(); }
+    const mains = seekers.reduce((n, q) => n + (!q.child && q.state === 'grow' ? 1 : 0), 0);
+    if (mains < S.max && Math.random() < kOdds(S.rate)) spawnSeeker();
+  }
+  const k = kStep();
+  for (let i = seekers.length - 1; i >= 0; i--) {
+    const q = seekers[i];
+    if (q.state === 'grow') {
+      const steps = kCount(S.speed);
+      for (let j = 0; j < steps && q.state === 'grow'; j++) {
+        const [x, y] = q.pts[q.pts.length - 1];
+        if (q.child) {
+          q.a += (Math.random() - 0.5) * 2 * S.jitter * 1.3 + wrapA(-Math.PI / 2 - q.a) * 0.04;
+        } else {
+          const pull = S.pull[0] + (S.pull[1] - S.pull[0]) * Math.min(1, q.n / 18);
+          q.a += wrapA(Math.atan2(q.ty - y, q.tx - x) - q.a) * pull + (Math.random() - 0.5) * 2 * S.jitter;
+        }
+        const len = S.step[0] + Math.random() * (S.step[1] - S.step[0]);
+        let nx = x + Math.cos(q.a) * len, ny = y + Math.sin(q.a) * len;
+        q.n++;
+        if (!q.child) {
+          if (nameplate.inkAt(nx, ny)) { q.pts.push([nx, ny]); strike(q, nx, ny); break; }
+          if (Math.hypot(q.tx - nx, q.ty - ny) < len) { q.pts.push([q.tx, q.ty]); strike(q, q.tx, q.ty); break; }
+        }
+        q.pts.push([nx, ny]);
+        if (Math.random() < S.branch && seekers.length < 40) {
+          seekers.push({ pts: [[nx, ny]], a: q.a + (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.6),
+                         n: 0, max: 4 + Math.random() * 8, child: true, state: 'grow', t: 0 });
+        }
+        // slipped between strokes and kept climbing past the name: give up
+        const over = !q.child && ny < q.ty - 60;
+        if (over || (q.quit && q.n >= q.quit) || q.n >= q.max || ny < -20 || nx < -20 || nx > W + 20) { q.state = 'fade'; q.t = 0; }
+      }
+    } else if (q.state === 'strike') {
+      if ((q.t += k) >= S.strikeFrames) { q.state = 'fade'; q.t = 0; }
+    } else if ((q.t += k) >= S.fadeFrames) seekers.splice(i, 1);
+  }
+}
+
+function drawSeekers() {
+  const S = CFG.splash.seek;
+  if (!S || !seekers.length) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  for (const q of seekers) {
+    if (q.pts.length < 2) continue;
+    let a, core, cw;
+    if (q.state === 'grow')        { a = q.child ? 0.32 : 0.55; core = '255,150,120'; cw = 1; }
+    else if (q.state === 'strike') { a = 1 - 0.25 * (q.t / S.strikeFrames); core = '255,232,218'; cw = 1.5; }
+    else                           { a = (q.child ? 0.32 : 0.6) * (1 - q.t / S.fadeFrames); core = '255,140,110'; cw = 1; }
+    if (a <= 0.01) continue;
+    // fresh perpendicular jitter every frame: the channel crackles in place
+    const pts = q.pts.map(([x, y], i) => i === 0 || i === q.pts.length - 1 ? [x, y]
+      : [x + (Math.random() - 0.5) * 2.4, y + (Math.random() - 0.5) * 2.4]);
+    const wide = q.state === 'strike' ? 1.6 : 1;
+    for (const [lw, al, col] of [[6 * wide, 0.10, '255,40,30'], [2.4 * wide, 0.36, '255,80,55'], [cw, 1, core]]) {
+      ctx.strokeStyle = `rgba(${col},${(a * al).toFixed(3)})`;
+      ctx.lineWidth = lw;
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.stroke();
+    }
+    const [hx, hy] = q.pts[q.pts.length - 1];
+    if (q.state !== 'fade') {
+      // hot tip while hunting; a contact bloom on the strike
+      const r = q.state === 'strike' ? 14 : 4;
+      const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, r);
+      g.addColorStop(0, `rgba(255,236,220,${(a * 0.9).toFixed(3)})`);
+      g.addColorStop(1, 'rgba(255,60,40,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hx, hy, r, 0, 6.2832); ctx.fill();
+    }
+  }
+  ctx.restore();
 }
 
 function drawRings(now) {
@@ -1041,6 +1161,6 @@ export function frame(now) {
 
   if (fuseStart) { updateFuse(now); drawFuse(); paintFuse(now); }
   else paintChrome(p);
-  if (!reduced) { drawRings(now); paintFlash(now); }
+  if (!reduced) { updateSeekers(now); drawSeekers(); drawRings(now); paintFlash(now); }
   return p;
 }
