@@ -67,6 +67,15 @@ export const CFG = {
     duck: 0.75
   },
 
+  /* ---- frame clock. See js/clock.js. ----
+     Every per-frame step (particle ages, spark motion, deck spin and friction,
+     orb, gauges, easing, spawn odds) is scaled to wall time against this
+     reference rate, so the page runs at the same speed at 30, 60 or 144 fps.
+     It is the display rate the animation was originally tuned on. If the whole
+     site now looks uniformly slower than you are used to, raise it to your
+     monitor's refresh rate (e.g. 144); uniformly faster, lower it. */
+  clock: { refHz: 60 },
+
   /* ---- ACT 1 — splash. See js/splash.js. ---- */
   splash: {
     /* the cut, then a hold on the finished mark before the wipe. The hold is
@@ -334,7 +343,28 @@ export const CFG = {
     /* Not mounted in the main area: newTab tiles open `url` in a browser tab of
        their own (see deck.js). The page lives in this repo under periodic/. */
     { id: 'periodic', label: 'Periodic',  glyph: 'atom',  blurb: 'Periodic table (new tab)',
-      url: 'periodic/index.html', newTab: true }
+      url: 'periodic/index.html', newTab: true },
+    /* Links to websites I've designed. Mounted in the main area as a card per
+       site (js/apps/websites.js); each card opens its site in a new tab. Add a
+       site here, then rebuild js/site.js with tools/build.sh. */
+    { id: 'websites', label: 'Websites', glyph: 'globe', blurb: 'Sites I\'ve designed',
+      sites: [
+        { name: 'FORGE', tag: 'Bayesian posterior observatory',
+          url: 'https://forge-observatory.com/',
+          blurb: 'Web-hosted instrument for reading a trained model\'s posterior — '
+               + 'linearized-Laplace fast path against an HMC gold standard, diagnostic '
+               + 'gauges, live prior sweep. Self-hosted, Flask + Docker over a Cloudflare tunnel.' },
+        { name: 'HELIX', tag: 'Research hub',
+          url: 'https://n-herling-mk1.github.io/_HELIX_/',
+          blurb: 'Hub for the Evt2Vec / CutFormer event-representation work — '
+               + 'a Jaynes maximum-entropy reading of contrastive learning on detector events.' },
+        { name: 'CROSSFADE', tag: 'INFO 579 database project',
+          url: 'https://n-herling-mk1.github.io/INFO_579_Fa26_Proj1_CROSSFADE/#home',
+          repo: 'https://github.com/N-Herling-Mk1/INFO_579_Fa26_Proj1_CROSSFADE',
+          blurb: 'A between-genres streaming service for independent artists, carried '
+               + 'through three builds: relational design, a MySQL implementation, and '
+               + 'a MongoDB migration, each tested against business use cases.' }
+      ] }
   ]
 };
 

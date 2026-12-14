@@ -13,6 +13,7 @@
 // twice; a locking oscillator bank says something the band does not.
 
 import { CFG } from './config.js';
+import { kStep, kEase, kOdds } from './clock.js';
 
 let cells = [], chargeEl = null, lockEl = null;
 let orb = null, octx = null, fq = null, fctx = null;
@@ -39,14 +40,14 @@ export function reset() {
 export function frameAll(p, firing) {
   readout(p);
   drawFreq(p, firing);
-  drawOrb(frame++);
+  drawOrb(frame += kStep());
 }
 
 /* ------------------------------------------------- battery + charge gauge */
 function readout(p) {
   const base = CFG.splash.baseCharge;
   const target = base + (100 - base) * p;
-  chargeShown += (target - chargeShown) * 0.12;
+  chargeShown += (target - chargeShown) * kEase(0.12);
   chargeEl.textContent = Math.round(chargeShown);
 
   const filled = chargeShown / 100 * cells.length;
@@ -97,8 +98,8 @@ function drawChaos(w, h, cy) {
   fctx.shadowColor = 'rgba(255,60,50,.9)';
   fctx.shadowBlur = 5 * chaosMix;
   for (const o of CHAOS) {
-    o.ph  += o.f;
-    o.mph += o.mf;
+    o.ph  += o.f * kStep();
+    o.mph += o.mf * kStep();
     const env = 0.45 + 0.55 * Math.sin(o.mph);
     const amp = (h * 0.40) * o.amp * env * chaosMix;
     fctx.strokeStyle = `rgba(${o.tint},${(0.85 * chaosMix).toFixed(3)})`;
@@ -123,16 +124,16 @@ function drawFreq(p, firing) {
 
   // dead zone below the pull-in threshold, then it bites
   const lock = Math.pow(Math.max(0, (p - 0.12) / 0.88), 1.4);
-  refPhase += REF_FREQ;
+  refPhase += REF_FREQ * kStep();
 
   fctx.save();
   fctx.globalCompositeOperation = 'lighter';
   let spread = 0;
   for (const o of OSC) {
     o.freq = o.base + (REF_FREQ - o.base) * lock;
-    o.phase += o.freq;
+    o.phase += o.freq * kStep();
     let err = ((refPhase - o.phase + Math.PI) % 6.283 + 6.283) % 6.283 - Math.PI;
-    o.phase += err * 0.09 * lock;
+    o.phase += err * kEase(0.09 * lock);
     spread += Math.abs(err);
 
     const amp = (h * 0.30) * o.amp * (0.45 + 0.55 * p);
@@ -148,7 +149,7 @@ function drawFreq(p, firing) {
   fctx.restore();
 
   const coh = Math.max(0, 1 - (spread / OSC.length) / Math.PI);
-  fqCoherence += (coh - fqCoherence) * 0.12;
+  fqCoherence += (coh - fqCoherence) * kEase(0.12);
 
   fctx.fillStyle = 'rgba(0,120,150,.35)';
   fctx.fillRect(4, h - 6, w - 8, 2);
@@ -160,7 +161,7 @@ function drawFreq(p, firing) {
   fctx.beginPath(); fctx.moveTo(0, cy + .5); fctx.lineTo(w, cy + .5); fctx.stroke();
 
   // ramped rather than switched, so it arrives with the cue instead of popping
-  chaosMix += ((firing ? 1 : 0) - chaosMix) * (firing ? 0.14 : 0.08);
+  chaosMix += ((firing ? 1 : 0) - chaosMix) * kEase(firing ? 0.14 : 0.08);
   if (chaosMix > 0.01) drawChaos(w, h, cy);
 }
 
@@ -325,7 +326,7 @@ function drawOrb(t) {
       else         g.quadraticCurveTo(o.x+s.cx*r,o.y+s.cy*r,o.x+s.x1*r,o.y+s.y1*r);
       g.stroke();
     }
-    if (++s.age >= s.life) streamers[i] = newStreamer(false);
+    if ((s.age += kStep()) >= s.life) streamers[i] = newStreamer(false);
   }
   g.shadowBlur = 0;
 
@@ -345,7 +346,7 @@ function drawOrb(t) {
       gg.addColorStop(1,  rgba(P.granuleFade, 0));
       g.fillStyle = gg; g.beginPath(); g.arc(px,py,rr,0,6.283); g.fill();
     }
-    if (++gr0.age >= gr0.life) granules[i] = newGranule(false);
+    if ((gr0.age += kStep()) >= gr0.life) granules[i] = newGranule(false);
   }
   g.globalCompositeOperation = 'source-over';
   g.restore();
@@ -368,11 +369,11 @@ function drawOrb(t) {
       g.quadraticCurveTo(o.x+s.cx*r, o.y+s.cy*r, o.x+s.x1*r, o.y+s.y1*r);
       g.stroke();
     }
-    if (++s.age >= s.life) streamers[i] = newStreamer(false);
+    if ((s.age += kStep()) >= s.life) streamers[i] = newStreamer(false);
   }
   g.globalCompositeOperation = 'source-over'; g.restore(); g.shadowBlur = 0;
 
-  if (Math.random() < .012 * O.flare) {
+  if (Math.random() < kOdds(.012 * O.flare)) {
     const a1 = Math.random()*6.283;
     flares.push({ a1, a2: a1 + (Math.random()-.5)*2.2, reach:1.3+Math.random()*.55,
                   age:0, life:50+(Math.random()*40|0) });
@@ -388,7 +389,7 @@ function drawOrb(t) {
     g.quadraticCurveTo(o.x + Math.cos(m)*r*f.reach, o.y + Math.sin(m)*r*f.reach,
                        o.x + Math.cos(f.a2)*r, o.y + Math.sin(f.a2)*r);
     g.stroke();
-    if (++f.age >= f.life) flares.splice(i, 1);
+    if ((f.age += kStep()) >= f.life) flares.splice(i, 1);
   }
   g.shadowBlur = 0;
 }

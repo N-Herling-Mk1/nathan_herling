@@ -21,6 +21,7 @@
 import { CFG } from './config.js';
 import * as sig from './signature.js';
 import * as audio from './audio.js';
+import { kStep, kDecay, kEase, kOdds, kCount } from './clock.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -226,7 +227,7 @@ function updatePower(now) {
   } else {
     target = proximity();
   }
-  power += (target - power) * (firing ? 0.25 : 0.09);
+  power += (target - power) * kEase(firing ? 0.25 : 0.09);
   power = power < 0 ? 0 : power > 1 ? 1 : power;
 }
 
@@ -277,7 +278,7 @@ function updateFuse(now) {
   const t = (now - fuseStart) / 1000;
   if (t > F.fuseSpike + F.fuseFall) return;
   const r = btn.getBoundingClientRect();
-  const n = 1 + (Math.random() * 3 | 0);
+  const n = kCount(1 + (Math.random() * 3 | 0));
   for (let i = 0; i < n; i++) {
     // strike between the two vertical edges, at a random height inside the plate
     const y0 = r.top + r.height * (0.22 + Math.random() * 0.56);
@@ -318,7 +319,7 @@ function drawFuse() {
     }
     ctx.lineTo(a.x1, a.y1);
     ctx.stroke();
-    if (++a.age >= a.life) fuseArcs.splice(i, 1);
+    if ((a.age += kStep()) >= a.life) fuseArcs.splice(i, 1);
   }
   ctx.restore();
   ctx.shadowBlur = 0;
@@ -518,7 +519,7 @@ function drawBolts() {
     ctx.fillStyle = `rgba(215,250,255,${(a * 0.7).toFixed(3)})`;
     ctx.fillRect(b.x - 3, b.y1 - 1.5, 7, 3);
 
-    if (++b.age >= b.life) bolts.splice(i, 1);
+    if ((b.age += kStep()) >= b.life) bolts.splice(i, 1);
   }
   ctx.restore();
   ctx.shadowBlur = 0;
@@ -560,8 +561,8 @@ function spawnBandFlare(inWindow) {
 }
 
 function drawBandFlares(p) {
-  if (Math.random() < CFG.splash.bandFlare) spawnBandFlare(false);
-  if (Math.random() < 0.55 * p) spawnBandFlare(true);
+  if (Math.random() < kOdds(CFG.splash.bandFlare)) spawnBandFlare(false);
+  if (Math.random() < kOdds(0.55 * p)) spawnBandFlare(true);
   const cell = CFG.splash.bandCell;
   ctx.shadowColor = 'rgba(0,230,255,1)';
   ctx.shadowBlur = 6;
@@ -578,7 +579,7 @@ function drawBandFlares(p) {
       ctx.fillStyle = `rgba(220,250,255,${a.toFixed(3)})`;
       ctx.fillRect(f.x, f.y, cell - 1, cell - 1);
     }
-    if (++f.age >= f.life) bandFlares.splice(i, 1);
+    if ((f.age += kStep()) >= f.life) bandFlares.splice(i, 1);
   }
   ctx.shadowBlur = 0;
 }
@@ -660,7 +661,7 @@ function updateArcs(p) {
   if (reduced || writeU <= 0) return;
   const over = Math.max(0, (p - CFG.splash.arc.threshold) / (1 - CFG.splash.arc.threshold));
   if (over <= 0) return;
-  let n = over * over * CFG.splash.arc.rate;
+  let n = over * over * CFG.splash.arc.rate * kStep();
   while (n > 0) { if (Math.random() < Math.min(1, n)) spawnArc(); n -= 1; }
 }
 
@@ -699,7 +700,7 @@ function drawArcs() {
     ctx.fillStyle = `rgba(215,252,255,${(al * 0.6).toFixed(3)})`;
     ctx.fillRect(a.x0 - 1, a.y0 - 1, 2.4, 2.4);
     ctx.fillRect(a.x1 - 1, a.y1 - 1, 2.4, 2.4);
-    if (++a.age >= a.life) arcs.splice(i, 1);
+    if ((a.age += kStep()) >= a.life) arcs.splice(i, 1);
   }
   ctx.restore();
   ctx.shadowBlur = 0;
@@ -768,7 +769,7 @@ function updateCuts(p) {
     c.x = head[0]; c.y = head[1]; c.warm = 1;
     c.dir = Math.PI * (0.10 + Math.random() * 0.80);
     if (sparks.length < CAP) {
-      const n = 2 + (Math.random() * 4 | 0);
+      const n = kCount(2 + (Math.random() * 4 | 0));
       for (let k = 0; k < n; k++) throwSpark(c, 1);
     }
     return;
@@ -781,7 +782,7 @@ function updateCuts(p) {
   while (cuts.length > want) cuts.pop();
 
   for (const c of cuts) {
-    c.age++;
+    c.age += kStep();
     if (c.phase === 'charge') {
       c.warm = Math.min(1, c.age / c.chargeLen);
       if (c.age >= c.chargeLen) {
@@ -843,11 +844,12 @@ function drawSparks() {
       ctx.fillRect(s.x - s.w * 0.5, s.y - s.w * 0.5, s.w * 1.3, s.w * 1.3);
     }
 
-    s.x += s.vx; s.y += s.vy;
-    s.vy += 0.22;
-    s.vx *= 0.945; s.vy *= 0.955;
+    const k = kStep();
+    s.x += s.vx * k; s.y += s.vy * k;
+    s.vy += 0.22 * k;
+    s.vx *= kDecay(0.945); s.vy *= kDecay(0.955);
     if (s.fork && !s.forked && t > 0.55) { s.forked = true; forkSpark(s); }
-    if (++s.age >= s.life || s.y > H + 40) sparks.splice(i, 1);
+    if ((s.age += kStep()) >= s.life || s.y > H + 40) sparks.splice(i, 1);
   }
   ctx.restore();
 }

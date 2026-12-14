@@ -13,6 +13,7 @@ import * as audio from './audio.js';
 import * as voice from './voice.js';
 import * as layout from './layout.js';
 import * as tools from './apps/index.js';
+import { kStep, kDecay, kEase } from './clock.js';
 
 const $ = s => document.querySelector(s);
 const N = () => CFG.panels.length;
@@ -48,6 +49,8 @@ const GLYPH = {
           + '<rect x="1.5" y="2.5" width="13" height="11"/><circle cx="5.5" cy="6" r="1.3"/><path d="M1.5 12l4-3.5 3 2.5 2.5-2 3.5 3"/></svg>',  atom:     '<svg class="g" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">'
           + '<circle cx="8" cy="8" r="1.4"/><ellipse cx="8" cy="8" rx="6.5" ry="2.6"/>'
           + '<ellipse cx="8" cy="8" rx="6.5" ry="2.6" transform="rotate(60 8 8)"/><ellipse cx="8" cy="8" rx="6.5" ry="2.6" transform="rotate(-60 8 8)"/></svg>',
+  globe:    '<svg class="g" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">'
+          + '<circle cx="8" cy="8" r="6.5"/><ellipse cx="8" cy="8" rx="2.8" ry="6.5"/><path d="M1.5 8h13M2.6 4.6h10.8M2.6 11.4h10.8"/></svg>',
   ext:      '<svg class="x" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">'
           + '<path d="M4 1.5H1.5v7h7V6M6 1.5h2.5V4M8.5 1.5L4.5 5.5"/></svg>',
 };
@@ -416,14 +419,14 @@ export function frame(now) {
   if (!deck) return;
   syncHint();
   if (!dragging && !snapping) {
-    if (mini) ang += 0.16;                 // slow ambient drift while docked
-    else { ang += vel; vel *= 0.94; if (Math.abs(vel) < 0.02) vel = 0; }
+    if (mini) ang += 0.16 * kStep();       // slow ambient drift while docked
+    else { ang += vel * kStep(); vel *= kDecay(0.94); if (Math.abs(vel) < 0.02) vel = 0; }
   }
   if (snapping && target !== null) {
     let d = target - ang;
     while (d > 180) d -= 360;
     while (d < -180) d += 360;
-    ang += d * 0.16;
+    ang += d * kEase(0.16);
     if (Math.abs(d) < 0.15) { ang = target; snapping = false; }
   }
   const tilt = -58 + 46 * expanded;        // flat disc -> raked deck

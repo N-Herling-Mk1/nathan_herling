@@ -23,6 +23,7 @@
 import { CFG } from './config.js';
 import { VO_ENV } from './vodata.js';
 import * as media from './media.js';
+import { kStep, kDecay, kEase } from './clock.js';
 
 const SERVED = location.protocol !== 'file:';
 
@@ -138,7 +139,7 @@ function analyserBands() {
    analyser nor a built envelope is available. Speech-shaped, but NOT the real
    signal. Run tools/build.sh once the wav files are in place. */
 function synthetic(t) {
-  synthPhase += 0.13;
+  synthPhase += 0.13 * kStep();
   const syllable = 0.5 + 0.5 * Math.sin(synthPhase * 2.1);
   const phrase = Math.max(0, Math.sin(t * 1.15) * 1.4);
   const jitter = 0.75 + 0.25 * Math.sin(synthPhase * 5.7 + 1.3);
@@ -157,7 +158,7 @@ export function frame() {
   const sm = (V.smooth == null ? 50 : V.smooth) / 100;
 
   if (!playing()) {
-    out += (0 - out) * 0.06;
+    out += (0 - out) * kEase(0.06);
     level = out;
     return level;
   }
@@ -178,17 +179,17 @@ export function frame() {
   let norm = 0;
 
   if (mode === 'abs') {
-    smoothed += (sig - smoothed) * (1 - sm * 0.95);
+    smoothed += (sig - smoothed) * kEase(1 - sm * 0.95);
     if (adaptive) {
       if (smoothed >= scaleMax * 0.98) {
-        pegFrames++; quietFrames = 0;
+        pegFrames += kStep(); quietFrames = 0;
         if (pegFrames > 8) scaleMax = Math.min(SCALE_MAX, scaleMax * 1.03);
       } else if (smoothed < scaleMax * 0.25) {
-        quietFrames++; pegFrames = 0;
+        quietFrames += kStep(); pegFrames = 0;
         if (quietFrames > 30) scaleMax = Math.max(SCALE_MIN, scaleMax * 0.97);
       } else {
-        pegFrames = 0; quietFrames = Math.max(0, quietFrames - 1);
-        scaleMax += (smoothed * 1.4 - scaleMax) * 0.005;
+        pegFrames = 0; quietFrames = Math.max(0, quietFrames - kStep());
+        scaleMax += (smoothed * 1.4 - scaleMax) * kEase(0.005);
         scaleMax = Math.max(SCALE_MIN, Math.min(SCALE_MAX, scaleMax));
       }
     } else scaleMax = SCALE_MAX;
@@ -197,9 +198,9 @@ export function frame() {
   } else if (mode === 'delta') {
     // smoothing sets the baseline time constant: slow baseline = broad dynamics
     const tau = 0.004 + (1 - sm) * 0.06;
-    baseline += (sig - baseline) * tau;
+    baseline += (sig - baseline) * kEase(tau);
     const delta = Math.max(0, sig - baseline);
-    deltaPeak = Math.max(delta, deltaPeak * 0.995);
+    deltaPeak = Math.max(delta, deltaPeak * kDecay(0.995));
     if (adaptive) deltaPeak = Math.max(SCALE_MIN * 0.35, Math.min(SCALE_MAX, deltaPeak));
     else deltaPeak = SCALE_MAX * 0.5;
     norm = Math.min(delta / (deltaPeak || 1e-6), 1);
@@ -208,15 +209,15 @@ export function frame() {
   } else {
     const db = 20 * Math.log10(Math.max(sig, 1e-5));
     norm = Math.min(1, Math.max(0, (db + 60) / 60));
-    smoothed += (norm - smoothed) * (1 - sm * 0.95);
+    smoothed += (norm - smoothed) * kEase(1 - sm * 0.95);
     if (adaptive) {
-      scaleMax += (smoothed * 1.25 - scaleMax) * 0.004;
+      scaleMax += (smoothed * 1.25 - scaleMax) * kEase(0.004);
       scaleMax = Math.max(SCALE_MIN, Math.min(SCALE_MAX, scaleMax));
       norm = Math.min(smoothed / Math.max(scaleMax, 1e-3), 1);
     } else { scaleMax = SCALE_MAX; norm = smoothed; }
   }
 
-  out += (norm - out) * (0.10 + (1 - sm) * 0.55);
+  out += (norm - out) * kEase(0.10 + (1 - sm) * 0.55);
   level = Math.max(0, Math.min(1, out));
   return level;
 }

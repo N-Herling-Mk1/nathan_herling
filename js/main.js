@@ -19,6 +19,7 @@ import * as nameplate from './nameglitch.js';
 import * as shell  from './shell.js';
 import * as layout from './layout.js';
 import * as deck   from './deck.js';
+import * as clk    from './clock.js';
 
 const $ = s => document.querySelector(s);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -115,7 +116,14 @@ function backToSplash() {
 // canvas with no message. Catch, report once, keep the loop alive.
 let loopFailed = false;
 
+let fpsLogged = false;
 function loop(now) {
+  clk.tick(now);   // per-frame steps everywhere scale off this — see js/clock.js
+  if (!fpsLogged && now > 6000) {
+    fpsLogged = true;
+    console.info('[nh] display ~' + Math.round(clk.clock.fps) + ' fps; animation reference '
+      + ((CFG.clock && CFG.clock.refHz) || 60) + ' Hz (CFG.clock.refHz). Live: window.nhClock');
+  }
   try { tick(now); }
   catch (e) {
     if (!loopFailed) { loopFailed = true; console.error('[nh] frame failed:', e); }
@@ -312,6 +320,7 @@ async function start() {
      on that tool: it is a bookmark to a working page, not a first visit. */
   const deep = location.hash.length > 1 && deck.hasTool(decodeURIComponent(location.hash.slice(1)));
 
+  try { window.nhClock = clk.clock; } catch (e) {}
   requestAnimationFrame(loop);
 
   if (reduced || seen || deep) {

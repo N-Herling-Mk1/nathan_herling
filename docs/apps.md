@@ -1,4 +1,4 @@
-# Tools — Calendar, Link Dock, Gallery, Week, Periodic
+# Tools — Calendar, Link Dock, Gallery, Week, Periodic, Websites
 
 Tool tiles sit to the right of the four deck cards (T1–T4). They are not deck
 faces: clicking one docks the deck into rail slot L4, exactly like opening a
@@ -11,6 +11,7 @@ face, and mounts the tool's app in the main area. Close / Esc unmounts it.
 | T3 Gallery | `gallery` | `js/apps/gallery.js` | `data/gallery.json` + `assets/gallery/` |
 | T4 Week | `planner` | `js/apps/planner.js` | `data/planner.json` (+ course catalog in `data/gallery.json`) |
 | T5 Periodic | `periodic` | `periodic/` (its own page) | `periodic/data/elements.json` |
+| T6 Websites | `websites` | `js/apps/websites.js` | none — the site list is `sites` on the `websites` entry in `CFG.tools` |
 
 Shared pieces: `js/apps/ui.js` (element builder, status/progress bar, JSON
 loader, file picker, localStorage wrapper), `js/apps/index.js` (id → module
@@ -226,3 +227,20 @@ A self-contained mini-site living in the repo at `periodic/`
   disk its boot screen says to serve the folder; over HTTP / Pages it just works.
 - Deep links: `nathanherling.com/periodic/#Fe`. Details in `periodic/README.md`.
 
+## Websites — sites I've designed
+
+T6 mounts one card per site: name, tag, address, a line on what it is, and
+**OPEN ↗** / **COPY LINK**. Clicking anywhere on a card opens the site in a new
+tab; the desk stays docked behind it.
+
+- The list is `sites` on the `websites` entry in `CFG.tools` (`js/config.js`),
+  compiled into `js/site.js` — so unlike the JSON-backed tools it also works off
+  disk. Each entry: `{ name, url, tag?, blurb?, repo?, icon? }`. `repo` adds a
+  **REPO ↗** button; `icon` overrides the favicon lookup.
+- Adding a site: add an object to `sites`, then `tools/build.sh` (or just the
+  esbuild line) to rebuild `js/site.js`.
+- Icon: the site's own `/favicon.ico`, falling back to a monogram.
+- Status line: each site gets a no-cors ping (8 s timeout). A green dot means the
+  host answered, red means it did not; **RECHECK** runs it again. It cannot see
+  status codes — a host serving an error page still counts as answering.
+- Deep link: `nathanherling.com/#websites`.

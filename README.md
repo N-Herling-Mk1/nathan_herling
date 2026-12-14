@@ -59,6 +59,7 @@ Acts 2 and 3 run as one continuous timeline off a single `t0`.
 | module | state |
 |---|---|
 | `config.js` | the only place a tunable number is written down |
+| `clock.js` | frame clock — scales every per-frame step to wall time (`CFG.clock.refHz`) so speed doesn't depend on fps |
 | `splash.js` | act 1 — band, signature cut, arcs, spark bursts |
 | `power.js` | act 1 — battery, charge gauge, source orb, phase-lock gauge |
 | `nameglitch.js` | act 1 — the url's CRT glitch bands |
@@ -75,6 +76,7 @@ Acts 2 and 3 run as one continuous timeline off a single `t0`.
 | `apps/linkdock.js` | T2 — drop a URL, resolve its icon, export `data/links.json` |
 | `apps/gallery.js` | T3 — image viewer over `data/gallery.json`, albums in `assets/gallery/` |
 | `apps/planner.js` | T4 — weekly class planner over `data/planner.json` |
+| `apps/websites.js` | T6 — cards linking to sites I've designed (list in `CFG.tools`) |
 | `apps/courses.js` | shared course catalog: validation, time parsing, clash check, course card |
 | `apps/ui.js` | shared by the tools: element builder, status bar, JSON loader |
 | `periodic/` | T5 — periodic table mini-site, own page, opened in a new tab (`newTab` tile) |
@@ -128,3 +130,10 @@ Walked end to end in headless Chromium at 1440x900 and 820x900: etch arms the
 button, wipe hands over to the shell, the rail and deck choreograph, card click
 swings the deck, face click docks it into L4 and opens the panel, close returns
 it. No console errors.
+
+## Cache stamps
+
+`index.html` loads every stylesheet and `js/site.js` with a `?v=` stamp. GitHub
+Pages serves with a 10-minute cache, so without it a returning browser could run
+an old `site.js` against new CSS (or the reverse) right after a deploy. **Bump
+the stamp in `index.html` whenever you ship a change to `css/` or `js/site.js`.**

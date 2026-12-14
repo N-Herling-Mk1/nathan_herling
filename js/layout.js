@@ -8,6 +8,7 @@
 import { CFG, pal } from './config.js';
 import * as sig from './signature.js';
 import * as splash from './splash.js';
+import { kStep, kOdds } from './clock.js';
 
 const $ = s => document.querySelector(s);
 
@@ -194,7 +195,7 @@ export function drawPlacardFrame(now) {
   pctx.drawImage(pbase, 0, 0);
 
   // live band cells, same spark / hold / flicker mix as the splash
-  if (Math.random() < 0.16) {
+  if (Math.random() < kOdds(0.16)) {
     const cy = Math.round(pBox.cy);
     const row = Math.random() * P_BAND_ROWS | 0;
     pBandCells.push({
@@ -210,7 +211,7 @@ export function drawPlacardFrame(now) {
     const a = Math.sin(f.age / f.life * Math.PI) * 0.8;
     pctx.fillStyle = `rgba(220,250,255,${a.toFixed(3)})`;
     pctx.fillRect(f.x, f.y, P_BAND_CELL - 1, P_BAND_CELL - 1);
-    if (++f.age >= f.life) pBandCells.splice(i, 1);
+    if ((f.age += kStep()) >= f.life) pBandCells.splice(i, 1);
   }
   pctx.globalCompositeOperation = 'source-over';
 
@@ -227,7 +228,7 @@ export function drawPlacardFrame(now) {
   pctx.globalCompositeOperation = 'source-over';
 
   // arcs
-  if (Math.random() < 0.30) spawnPlacardArc();
+  if (Math.random() < kOdds(0.30)) spawnPlacardArc();
   pctx.save();
   pctx.globalCompositeOperation = 'lighter';
   pctx.lineCap = 'round';
@@ -252,7 +253,7 @@ export function drawPlacardFrame(now) {
       pctx.lineTo(q.x0 + dx * u + nx * off, q.y0 + dy * u + ny * off);
     }
     pctx.lineTo(q.x1, q.y1); pctx.stroke();
-    if (++q.age >= q.life) pArcs.splice(i, 1);
+    if ((q.age += kStep()) >= q.life) pArcs.splice(i, 1);
   }
   pctx.restore();
   pctx.shadowBlur = 0;

@@ -7,8 +7,9 @@ import * as calendar from './calendar.js';
 import * as linkdock from './linkdock.js';
 import * as gallery  from './gallery.js';
 import * as planner  from './planner.js';
+import * as websites from './websites.js';
 
-const REGISTRY = { calendar, linkdock, gallery, planner };
+const REGISTRY = { calendar, linkdock, gallery, planner, websites };
 
 let teardown = null;
 
