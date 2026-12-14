@@ -240,16 +240,12 @@ name, tag, address, a line on what it is, and **OPEN ↗** / **COPY LINK** (and
 - The list is `sites` on the Websites entry in `CFG.panels` (`js/config.js`),
   compiled into `js/site.js`, so it works off disk. Each entry:
   `{ id, name, url, og?, tag?, blurb?, repo?, icon? }`.
-- **Social card**, in order: `og` (a local copy, `assets/sites/<id>.png`) → the
-  og:image / twitter:image read off the live page (only when the site sends CORS
-  headers — GitHub Pages does) → a monogram placeholder.
-- **Getting the local copies:** `python tools/fetch_og.py` (Pillow) reads the site
-  list out of `js/config.js`, fetches each page, downloads its og:image and saves
-  `assets/sites/<id>.png` (max 1200 px wide), with a progress bar per site.
-  `--force` re-fetches, `--dry-run` reports only. Commit the PNGs yourself.
-- **Status line:** each site is probed with a CORS fetch first (real HTTP status,
-  and the page text for the og:image), then a no-cors fetch (host answered, nothing
-  more). Green = up, red = down, hover the dot for the reason; **RECHECK** reruns it.
-- Adding a site: add an object to `sites`, run `tools/fetch_og.py`, rebuild
-  `js/site.js`, bump the `?v=` stamp in `index.html`.
+- **Social card:** `og` points at a 1200x630 JPEG committed in `assets/sites/`
+  (`forge.jpg`, `helix.jpg`, `crossfade.jpg`). Nothing is fetched from the live
+  sites; a missing file shows a monogram placeholder.
+- **Status line:** each site is probed with a CORS fetch first (real HTTP status;
+  skipped for sites marked `cors: false`), then a no-cors fetch (host answered,
+  nothing more). Green = up, red = down, hover the dot for the reason; **RECHECK** reruns it.
+- Adding a site: drop its card in `assets/sites/<id>.jpg` (1200x630), add an
+  object to `sites`, rebuild `js/site.js`, bump the `?v=` stamp in `index.html`.
 - Deep link: `nathanherling.com/#websites`.

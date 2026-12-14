@@ -1,20 +1,18 @@
 // ============ APP: WEBSITES ============
 // Deck face 05 — links to websites I've designed. One card per site, led by the
-// site's own social card (og:image); a card opens the site in a new tab.
+// site's social card; a card opens the site in a new tab.
 //
 // The list is `sites` on the Websites entry in CFG.panels (js/config.js),
 // compiled into js/site.js, so it also works off disk (file://).
-//   { id, name, url, og?, tag?, blurb?, repo?, icon? }
+//   { id, name, url, og?, tag?, blurb?, repo?, icon?, cors? }   (cors: false = skip the CORS probe)
 //
-// Social card, in order:
-//   1. `og` — a local copy in assets/sites/, written by tools/fetch_og.py
-//   2. og:image / twitter:image read off the live page (only possible when the
-//      site sends CORS headers — GitHub Pages does)
-//   3. no banner; the monogram / favicon head carries the card
+// Social card: `og`, an image committed in assets/sites/ (1200x630 JPEG) — no
+// fetching from the live sites. If the file is missing the banner shows a
+// monogram placeholder instead.
 //
-// Status: each site is probed with a CORS fetch first (real HTTP status, and the
-// page text for step 2), then a no-cors fetch (proves the host answered, nothing
-// more). Only if both fail is the site marked down.
+// Status: each site is probed with a CORS fetch first (real HTTP status), then a
+// no-cors fetch (proves the host answered, nothing more). Only if both fail is
+// the site marked down.
 //
 // mount(root) builds everything inside root and returns destroy().
 
@@ -42,17 +40,6 @@ function icon(s) {
   return box;
 }
 
-/* og:image (or twitter:image) out of a page's html, resolved against the page */
-function ogFrom(html, base) {
-  try {
-    const doc = new DOMParser().parseFromString(html, 'text/html');
-    const m = doc.querySelector('meta[property="og:image"], meta[name="og:image"], '
-                              + 'meta[name="twitter:image"], meta[property="twitter:image"]');
-    const v = m && m.getAttribute('content');
-    return v ? new URL(v.trim(), base).href : null;
-  } catch (e) { return null; }
-}
-
 export function mount(root) {
   const list = sites();
   const st = statusBar();
@@ -60,22 +47,14 @@ export function mount(root) {
 
   const cards = list.map((s, i) => {
     const dot = h('span.ws-dot', { title: 'not checked yet' });
-    const shot = h('img', { alt: s.name + ' social card', referrerpolicy: 'no-referrer', loading: 'lazy' });
-    const banner = h('div.ws-banner', { 'data-state': 'none', 'data-mono': (s.name || '').slice(0, 1).toUpperCase() }, shot);
-    const c = { s, dot, banner, shot, tried: new Set() };
-
-    // try sources in order; a failed one is never retried
-    c.show = src => {
-      if (!src || c.tried.has(src) || banner.dataset.state === 'ok') return;
-      c.tried.add(src);
-      banner.dataset.state = 'loading';
-      shot.src = src;
-    };
-    shot.addEventListener('load', () => { if (shot.naturalWidth > 1) banner.dataset.state = 'ok'; });
-    shot.addEventListener('error', () => {
-      banner.dataset.state = 'none';
-      if (c.liveOg) c.show(c.liveOg);          // local copy missing -> live og:image
-    });
+    const banner = h('div.ws-banner', { 'data-state': s.og ? 'loading' : 'none', 'data-mono': (s.name || '').slice(0, 1).toUpperCase() });
+    if (s.og) {
+      const shot = h('img', { alt: s.name + ' social card', src: s.og, decoding: 'async' });
+      shot.addEventListener('load', () => { banner.dataset.state = 'ok'; });
+      shot.addEventListener('error', () => { banner.dataset.state = 'none'; });
+      banner.append(shot);
+    }
+    const c = { s, dot, banner };
 
     const copy = h('button.app-btn', { type: 'button', title: 'Copy the address' }, 'Copy link');
     copy.addEventListener('click', async ev => {
@@ -101,7 +80,6 @@ export function mount(root) {
         h('a.app-btn.ws-open', { href: s.url, target: '_blank', rel: 'noopener' }, 'Open ↗'),
       ),
     );
-    if (s.og) c.show(s.og);
     return c;
   });
 
@@ -122,17 +100,14 @@ export function mount(root) {
     finally { clearTimeout(t); }
   }
 
-  /* -> { up, note } ; also hands any og:image it finds to the card */
+  /* -> { up, note } */
   async function probe(c) {
     c.dot.dataset.state = 'probing'; c.dot.title = 'checking…';
-    try {
+    // cors: false on a site = it never sends CORS headers (FORGE's Flask box);
+    // skip straight to no-cors so the console doesn't log a CORS block every load
+    if (c.s.cors !== false) try {
       const res = await timed(c.s.url, 'cors');
-      if (res.ok) {
-        const og = ogFrom(await res.text(), res.url || c.s.url);
-        if (og) { c.liveOg = og; if (c.banner.dataset.state !== 'ok' && c.banner.dataset.state !== 'loading') c.show(og); }
-        return { up: true, note: 'HTTP ' + res.status };
-      }
-      return { up: false, note: 'HTTP ' + res.status };
+      return { up: res.ok, note: 'HTTP ' + res.status };
     } catch (e) { /* no CORS headers, or unreachable: fall through */ }
     try {
       await timed(c.s.url, 'no-cors');

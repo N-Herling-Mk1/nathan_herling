@@ -35,13 +35,13 @@ under `js/`, `assets/data/`, `assets/audio/` or `assets/fonts/`.
     assets/brand/       the NH mark + make_icons.py to regenerate the ladder
     assets/fonts/       self-hosted Orbitron + Share Tech Mono
     assets/og/          social card images
-    tools/              build.sh, og-card.html + make-og.py, fetch_icons.py, fetch_og.py, build_gallery.py
+    tools/              build.sh, og-card.html + make-og.py, fetch_icons.py, build_gallery.py
     assets/data/        signature vector data, traced from the ink scan
     assets/audio/       splash spark cue, charged-bed loop, and their source wavs
     assets/cv/          CV pdf, embedded by deck face 1
     assets/linkicons/   icons pulled by tools/fetch_icons.py for the Link Dock
     assets/gallery/     one folder per Gallery album, plus generated _thumbs/
-    assets/sites/       social cards for the Websites face, from tools/fetch_og.py
+    assets/sites/       social cards for the Websites face (1200x630 JPEG, one per site)
 
 ## The five acts
 

@@ -335,21 +335,20 @@ export const CFG = {
     /* Fifth face. kind 'app' mounts a js/apps/ module in the main area instead
        of html — here the site cards (js/apps/websites.js). `app` doubles as the
        URL hash, so nathanherling.com/#websites opens straight to it. `og` is the
-       site's social card, pulled into assets/sites/ by tools/fetch_og.py; if the
-       file is missing the card reads og:image off the live page instead. */
+       site's social card, committed in assets/sites/ (1200x630 JPEG). */
     { label: 'Websites', kind: 'app', app: 'websites',
       blurb: 'Sites I\'ve designed',
       sites: [
-        { id: 'forge', name: 'FORGE', og: 'assets/sites/forge.png', tag: 'Bayesian posterior observatory',
+        { id: 'forge', name: 'FORGE', og: 'assets/sites/forge.jpg', cors: false, tag: 'Bayesian posterior observatory',
           url: 'https://forge-observatory.com/',
           blurb: 'Web-hosted instrument for reading a trained model\'s posterior — '
                + 'linearized-Laplace fast path against an HMC gold standard, diagnostic '
                + 'gauges, live prior sweep. Self-hosted, Flask + Docker over a Cloudflare tunnel.' },
-        { id: 'helix', name: 'HELIX', og: 'assets/sites/helix.png', tag: 'Research hub',
+        { id: 'helix', name: 'HELIX', og: 'assets/sites/helix.jpg', tag: 'Research hub',
           url: 'https://n-herling-mk1.github.io/_HELIX_/',
           blurb: 'Hub for the Evt2Vec / CutFormer event-representation work — '
                + 'a Jaynes maximum-entropy reading of contrastive learning on detector events.' },
-        { id: 'crossfade', name: 'CROSSFADE', og: 'assets/sites/crossfade.png', tag: 'INFO 579 database project',
+        { id: 'crossfade', name: 'CROSSFADE', og: 'assets/sites/crossfade.jpg', tag: 'INFO 579 database project',
           url: 'https://n-herling-mk1.github.io/INFO_579_Fa26_Proj1_CROSSFADE/#home',
           repo: 'https://github.com/N-Herling-Mk1/INFO_579_Fa26_Proj1_CROSSFADE',
           blurb: 'A between-genres streaming service for independent artists, carried '

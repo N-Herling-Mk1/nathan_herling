@@ -309,8 +309,7 @@
       /* Fifth face. kind 'app' mounts a js/apps/ module in the main area instead
          of html — here the site cards (js/apps/websites.js). `app` doubles as the
          URL hash, so nathanherling.com/#websites opens straight to it. `og` is the
-         site's social card, pulled into assets/sites/ by tools/fetch_og.py; if the
-         file is missing the card reads og:image off the live page instead. */
+         site's social card, committed in assets/sites/ (1200x630 JPEG). */
       {
         label: "Websites",
         kind: "app",
@@ -320,7 +319,8 @@
           {
             id: "forge",
             name: "FORGE",
-            og: "assets/sites/forge.png",
+            og: "assets/sites/forge.jpg",
+            cors: false,
             tag: "Bayesian posterior observatory",
             url: "https://forge-observatory.com/",
             blurb: "Web-hosted instrument for reading a trained model's posterior \u2014 linearized-Laplace fast path against an HMC gold standard, diagnostic gauges, live prior sweep. Self-hosted, Flask + Docker over a Cloudflare tunnel."
@@ -328,7 +328,7 @@
           {
             id: "helix",
             name: "HELIX",
-            og: "assets/sites/helix.png",
+            og: "assets/sites/helix.jpg",
             tag: "Research hub",
             url: "https://n-herling-mk1.github.io/_HELIX_/",
             blurb: "Hub for the Evt2Vec / CutFormer event-representation work \u2014 a Jaynes maximum-entropy reading of contrastive learning on detector events."
@@ -336,7 +336,7 @@
           {
             id: "crossfade",
             name: "CROSSFADE",
-            og: "assets/sites/crossfade.png",
+            og: "assets/sites/crossfade.jpg",
             tag: "INFO 579 database project",
             url: "https://n-herling-mk1.github.io/INFO_579_Fa26_Proj1_CROSSFADE/#home",
             repo: "https://github.com/N-Herling-Mk1/INFO_579_Fa26_Proj1_CROSSFADE",
@@ -4876,38 +4876,24 @@
     });
     return box2;
   }
-  function ogFrom(html, base) {
-    try {
-      const doc = new DOMParser().parseFromString(html, "text/html");
-      const m = doc.querySelector('meta[property="og:image"], meta[name="og:image"], meta[name="twitter:image"], meta[property="twitter:image"]');
-      const v = m && m.getAttribute("content");
-      return v ? new URL(v.trim(), base).href : null;
-    } catch (e) {
-      return null;
-    }
-  }
   function mount5(root) {
     const list = sites();
     const st = statusBar();
     let dead = false;
     const cards2 = list.map((s, i) => {
       const dot = h("span.ws-dot", { title: "not checked yet" });
-      const shot2 = h("img", { alt: s.name + " social card", referrerpolicy: "no-referrer", loading: "lazy" });
-      const banner = h("div.ws-banner", { "data-state": "none", "data-mono": (s.name || "").slice(0, 1).toUpperCase() }, shot2);
-      const c = { s, dot, banner, shot: shot2, tried: /* @__PURE__ */ new Set() };
-      c.show = (src2) => {
-        if (!src2 || c.tried.has(src2) || banner.dataset.state === "ok") return;
-        c.tried.add(src2);
-        banner.dataset.state = "loading";
-        shot2.src = src2;
-      };
-      shot2.addEventListener("load", () => {
-        if (shot2.naturalWidth > 1) banner.dataset.state = "ok";
-      });
-      shot2.addEventListener("error", () => {
-        banner.dataset.state = "none";
-        if (c.liveOg) c.show(c.liveOg);
-      });
+      const banner = h("div.ws-banner", { "data-state": s.og ? "loading" : "none", "data-mono": (s.name || "").slice(0, 1).toUpperCase() });
+      if (s.og) {
+        const shot2 = h("img", { alt: s.name + " social card", src: s.og, decoding: "async" });
+        shot2.addEventListener("load", () => {
+          banner.dataset.state = "ok";
+        });
+        shot2.addEventListener("error", () => {
+          banner.dataset.state = "none";
+        });
+        banner.append(shot2);
+      }
+      const c = { s, dot, banner };
       const copy = h("button.app-btn", { type: "button", title: "Copy the address" }, "Copy link");
       copy.addEventListener("click", async (ev) => {
         ev.stopPropagation();
@@ -4946,7 +4932,6 @@
           h("a.app-btn.ws-open", { href: s.url, target: "_blank", rel: "noopener" }, "Open \u2197")
         )
       );
-      if (s.og) c.show(s.og);
       return c;
     });
     const bar = h(
@@ -4974,17 +4959,9 @@
     async function probe2(c) {
       c.dot.dataset.state = "probing";
       c.dot.title = "checking\u2026";
-      try {
+      if (c.s.cors !== false) try {
         const res = await timed(c.s.url, "cors");
-        if (res.ok) {
-          const og = ogFrom(await res.text(), res.url || c.s.url);
-          if (og) {
-            c.liveOg = og;
-            if (c.banner.dataset.state !== "ok" && c.banner.dataset.state !== "loading") c.show(og);
-          }
-          return { up: true, note: "HTTP " + res.status };
-        }
-        return { up: false, note: "HTTP " + res.status };
+        return { up: res.ok, note: "HTTP " + res.status };
       } catch (e) {
       }
       try {
