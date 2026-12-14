@@ -11,6 +11,11 @@
 #stage.gone{opacity:0;pointer-events:none}
 
 #splash-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* POP flash (js/splash.js paintFlash): red-white wash centred on the button,
+   over everything on the stage but under the wipe. Opacity driven per frame. */
+#splash-flash{position:absolute;inset:0;z-index:5;pointer-events:none;opacity:0;mix-blend-mode:screen;
+  background:radial-gradient(circle at var(--fx,50%) var(--fy,60%),
+    rgba(255,246,236,1) 0, rgba(255,120,90,.85) 12%, rgba(224,0,16,.55) 34%, rgba(120,0,8,.25) 60%, rgba(0,0,0,0) 85%)}
 
 /* ---- centre column: name over the entry button ---- */
 #splash-centre{

@@ -51,6 +51,28 @@ function tone(o) {
   osc.start(t); osc.stop(t + o.dur + 0.02);
 }
 
+/* Sub-bass impact under the press cue: a sine dropping f0 -> f1 Hz, an octave
+   triangle above it so laptop speakers (which can't reproduce ~40 Hz) still
+   hear the hit, and a short low-passed noise knock for the transient. */
+export function thump(o = {}) {
+  if (!on || !actx) return;
+  const t = actx.currentTime;
+  const dur = (o.ms || 440) / 1000, f0 = o.f0 || 92, f1 = o.f1 || 36, gain = o.gain == null ? 0.95 : o.gain;
+  const out = master || actx.destination;
+  [['sine', 1, gain], ['triangle', 2, gain * 0.32]].forEach(([type, mul, gv]) => {
+    const osc = actx.createOscillator(); osc.type = type;
+    osc.frequency.setValueAtTime(f0 * mul, t);
+    osc.frequency.exponentialRampToValueAtTime(f1 * mul, t + dur * 0.7);
+    const g = actx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(gv, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g); g.connect(out);
+    osc.start(t); osc.stop(t + dur + 0.02);
+  });
+  burst({ type: 'lowpass', freq: 240, q: 0.7, gain: gain * 0.55, dur: 0.09 });
+}
+
 // broadband click + body thock + pitched thump. A high-Q bandpass here sounds
 // like castanets; that is why every layer is deliberately low-Q.
 export function key() {

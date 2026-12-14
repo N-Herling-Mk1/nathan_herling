@@ -98,6 +98,26 @@ export const CFG = {
        a second); double: chance a burst is two arcs; bright: relative to the blow. */
     fuseCrackle: { rate: 0.22, double: 0.35, bright: 0.75 },
 
+    /* POP — the impact beat on the press, ahead of the fuse/cut. In order:
+       hitStopMs: the splash freezes on the impact frame (plate white-hot) — the
+         fuse spike, the cut and the wipe timer all start when it releases;
+       flash: red-white wash over the whole stage, centred on the button
+         (peak opacity, then fades over ms after the freeze);
+       ring: shockwave rings from the button out to reach x the larger screen
+         side (ms to full size, stroke width px, second ring delay + strength);
+       burst: molten sparks thrown off the plate at release (count, px/frame
+         speed range, life range in 60 Hz frames);
+       thump: synthesized sub-bass hit under the spark cue (falling pitch f0 -> f1
+         Hz over ms; gain into the master bus). Off with reduced motion: all the
+         visuals; the thump still plays. */
+    pop: {
+      hitStopMs: 70,
+      flash: { peak: 0.30, ms: 150 },
+      ring:  { ms: 360, reach: 0.40, width: 3, delay: 80, second: 0.45 },
+      burst: { n: 110, speed: [6, 22], life: [14, 34] },
+      thump: { gain: 0.95, f0: 92, f1: 36, ms: 440 }
+    },
+
     /* on-press cue. Lives in assets/audio/, not inlined. */
     sfx: 'assets/audio/spark_5s.mp3',
 

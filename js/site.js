@@ -101,6 +101,25 @@
          the wipe starts. rate: chance of a burst per 60 Hz frame (0.22 ≈ 13 bursts
          a second); double: chance a burst is two arcs; bright: relative to the blow. */
       fuseCrackle: { rate: 0.22, double: 0.35, bright: 0.75 },
+      /* POP — the impact beat on the press, ahead of the fuse/cut. In order:
+         hitStopMs: the splash freezes on the impact frame (plate white-hot) — the
+           fuse spike, the cut and the wipe timer all start when it releases;
+         flash: red-white wash over the whole stage, centred on the button
+           (peak opacity, then fades over ms after the freeze);
+         ring: shockwave rings from the button out to reach x the larger screen
+           side (ms to full size, stroke width px, second ring delay + strength);
+         burst: molten sparks thrown off the plate at release (count, px/frame
+           speed range, life range in 60 Hz frames);
+         thump: synthesized sub-bass hit under the spark cue (falling pitch f0 -> f1
+           Hz over ms; gain into the master bus). Off with reduced motion: all the
+           visuals; the thump still plays. */
+      pop: {
+        hitStopMs: 70,
+        flash: { peak: 0.3, ms: 150 },
+        ring: { ms: 360, reach: 0.4, width: 3, delay: 80, second: 0.45 },
+        burst: { n: 110, speed: [6, 22], life: [14, 34] },
+        thump: { gain: 0.95, f0: 92, f1: 36, ms: 440 }
+      },
       /* on-press cue. Lives in assets/audio/, not inlined. */
       sfx: "assets/audio/spark_5s.mp3",
       /* Charged bed. Starts the moment proximity pushes the page past loopOn and
@@ -745,6 +764,27 @@
     osc.start(t);
     osc.stop(t + o.dur + 0.02);
   }
+  function thump(o = {}) {
+    if (!on || !actx) return;
+    const t = actx.currentTime;
+    const dur = (o.ms || 440) / 1e3, f0 = o.f0 || 92, f1 = o.f1 || 36, gain = o.gain == null ? 0.95 : o.gain;
+    const out2 = master || actx.destination;
+    [["sine", 1, gain], ["triangle", 2, gain * 0.32]].forEach(([type, mul, gv]) => {
+      const osc = actx.createOscillator();
+      osc.type = type;
+      osc.frequency.setValueAtTime(f0 * mul, t);
+      osc.frequency.exponentialRampToValueAtTime(f1 * mul, t + dur * 0.7);
+      const g = actx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(gv, t + 4e-3);
+      g.gain.exponentialRampToValueAtTime(1e-4, t + dur);
+      osc.connect(g);
+      g.connect(out2);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    });
+    burst({ type: "lowpass", freq: 240, q: 0.7, gain: gain * 0.55, dur: 0.09 });
+  }
   function key() {
     const v = 0.86 + Math.random() * 0.28;
     burst({ type: "highpass", freq: 3e3 + Math.random() * 1800, q: 0.6, gain: 0.26 * v, dur: 0.011 });
@@ -990,6 +1030,7 @@
   var fireStart = 0;
   var live = false;
   var fuseStart = 0;
+  var flashEl = null;
   var isLive = () => live;
   var isFiring = () => firing;
   function init(canvas, button, name, wipe) {
@@ -998,6 +1039,10 @@
     btn = button;
     nameEl = name;
     wipeEl = wipe;
+    flashEl = document.createElement("div");
+    flashEl.id = "splash-flash";
+    flashEl.setAttribute("aria-hidden", "true");
+    cv.parentElement.appendChild(flashEl);
     buildGeometry();
     size();
     addEventListener("pointermove", onMove);
@@ -1037,6 +1082,11 @@
     fuseStart = 0;
     fuseArcs.length = 0;
     fuseLive = false;
+    popAt = 0;
+    popFrozen = false;
+    popReleased = false;
+    rings.length = 0;
+    if (flashEl) flashEl.style.opacity = "0";
     btn.classList.remove("blown");
     btn.style.cssText = "";
     btn.disabled = false;
@@ -1158,7 +1208,7 @@
   function updatePower(now) {
     let target3;
     if (firing) {
-      const k = Math.min(1, (now - fireStart) / CFG.splash.writeMs);
+      const k = Math.min(1, Math.max(0, (now - fireStart) / CFG.splash.writeMs));
       target3 = 1;
       power = Math.max(power, k);
       writeU = k * (0.4 + 0.6 * k);
@@ -1170,7 +1220,7 @@
   }
   function paintFuse(now) {
     const F = CFG.splash;
-    const t = (now - fuseStart) / 1e3;
+    const t = Math.max(0, (now - fuseStart) / 1e3);
     const spike = F.fuseSpike, fall = F.fuseFall, ember = F.fuseEmber;
     let hot, edge, glow, label;
     if (t < spike) {
@@ -1720,6 +1770,18 @@
     const k = Math.min(1, (t - 0.22) / 0.78);
     return [30 - 25 * k, 218 - 130 * k, 255 - 90 * k];
   }
+  function hotColour(t) {
+    if (t < 0.15) {
+      const k2 = t / 0.15;
+      return [255, 240 - 70 * k2, 225 - 135 * k2];
+    }
+    if (t < 0.5) {
+      const k2 = (t - 0.15) / 0.35;
+      return [255, 170 - 110 * k2, 90 - 60 * k2];
+    }
+    const k = Math.min(1, (t - 0.5) / 0.5);
+    return [255 - 115 * k, 60 - 60 * k, 30 - 20 * k];
+  }
   function drawSparks() {
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
@@ -1740,7 +1802,7 @@
       const s = sparks[i];
       const t = s.age / s.life;
       const a = (1 - t) * (1 - t * 0.4);
-      const [r, g, b] = sparkColour(t);
+      const [r, g, b] = s.hot ? hotColour(t) : sparkColour(t);
       ctx.strokeStyle = `rgba(${r | 0},${g | 0},${b | 0},${a.toFixed(3)})`;
       ctx.lineWidth = s.w;
       ctx.beginPath();
@@ -1748,7 +1810,7 @@
       ctx.lineTo(s.x, s.y);
       ctx.stroke();
       if (t < 0.5) {
-        ctx.fillStyle = `rgba(200,250,255,${(a * (1 - t * 2) * 0.8).toFixed(3)})`;
+        ctx.fillStyle = s.hot ? `rgba(255,236,220,${(a * (1 - t * 2) * 0.9).toFixed(3)})` : `rgba(200,250,255,${(a * (1 - t * 2) * 0.8).toFixed(3)})`;
         ctx.fillRect(s.x - s.w * 0.5, s.y - s.w * 0.5, s.w * 1.3, s.w * 1.3);
       }
       const k = kStep();
@@ -1769,15 +1831,116 @@
     if (firing || !live) return;
     firing = true;
     live = false;
-    fireStart = performance.now();
+    const now = performance.now();
+    const P2 = CFG.splash.pop || {};
+    const stop2 = reduced ? 0 : P2.hitStopMs || 0;
+    popAt = now;
+    popFrozen = false;
+    popReleased = false;
+    fireStart = now + stop2;
+    fuseStart = now + stop2;
     btn.disabled = true;
-    fuseStart = performance.now();
     btn.classList.add("blown");
     fuseLive = true;
     loopOn = false;
     loopStop();
     cue(CFG.splash.sfx);
-    setTimeout(runWipe, CFG.splash.writeMs + CFG.splash.holdMs);
+    if (P2.thump) thump(P2.thump);
+    setTimeout(runWipe, stop2 + CFG.splash.writeMs + CFG.splash.holdMs);
+  }
+  var popAt = 0;
+  var popFrozen = false;
+  var popReleased = false;
+  var rings = [];
+  function btnBox() {
+    const r = btn.getBoundingClientRect();
+    return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: r.width, h: r.height };
+  }
+  function popRelease(now) {
+    const P2 = CFG.splash.pop, R2 = P2.ring, B = P2.burst;
+    if (R2) {
+      rings.push({ t0: now, a: 1 });
+      if (R2.second) rings.push({ t0: now + (R2.delay || 0), a: R2.second });
+    }
+    if (B && B.n) {
+      const b = btnBox();
+      const [s0, s1] = B.speed || [6, 22], [l0, l1] = B.life || [14, 34];
+      for (let i = 0; i < B.n; i++) {
+        const side = Math.random() * 2 * (b.w + b.h);
+        let x, y;
+        if (side < b.w) {
+          x = b.cx - b.w / 2 + side;
+          y = b.cy - b.h / 2;
+        } else if (side < b.w + b.h) {
+          x = b.cx + b.w / 2;
+          y = b.cy - b.h / 2 + side - b.w;
+        } else if (side < 2 * b.w + b.h) {
+          x = b.cx + b.w / 2 - (side - b.w - b.h);
+          y = b.cy + b.h / 2;
+        } else {
+          x = b.cx - b.w / 2;
+          y = b.cy + b.h / 2 - (side - 2 * b.w - b.h);
+        }
+        const ang2 = Math.atan2((y - b.cy) * (b.w / b.h), x - b.cx) + (Math.random() - 0.5) * 0.7;
+        const spd = s0 + (s1 - s0) * Math.random() * Math.random();
+        sparks.push({
+          x,
+          y,
+          vx: Math.cos(ang2) * spd,
+          vy: Math.sin(ang2) * spd - 1.5,
+          age: 0,
+          life: l0 + Math.random() * (l1 - l0),
+          w: 0.8 + Math.random() * 1.6,
+          hot: true,
+          fork: Math.random() < 0.22,
+          forked: false
+        });
+      }
+    }
+  }
+  function drawRings(now) {
+    const R2 = CFG.splash.pop && CFG.splash.pop.ring;
+    if (!R2 || !rings.length) return;
+    const b = btnBox();
+    const r0 = b.w * 0.5, r1 = Math.max(W, H) * (R2.reach || 0.4);
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const q = rings[i];
+      const u = (now - q.t0) / R2.ms;
+      if (u < 0) continue;
+      if (u >= 1) {
+        rings.splice(i, 1);
+        continue;
+      }
+      const e = 1 - Math.pow(1 - u, 3);
+      const rad = r0 + (r1 - r0) * e;
+      const a = q.a * Math.pow(1 - u, 1.6);
+      const w = R2.width || 3;
+      for (const [lw, al, col] of [[w * 7, 0.1, "255,40,30"], [w * 2.6, 0.32, "255,70,45"], [w * (1 - 0.6 * u), 1, "255,215,195"]]) {
+        ctx.strokeStyle = `rgba(${col},${(a * al).toFixed(3)})`;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.ellipse(b.cx, b.cy, rad, rad * 0.92, 0, 0, 6.2832);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+  function paintFlash(now) {
+    const F = CFG.splash.pop && CFG.splash.pop.flash;
+    if (!flashEl || !F || !popAt) return;
+    const stop2 = CFG.splash.pop.hitStopMs || 0;
+    const t = now - popAt;
+    let a = t < stop2 ? F.peak : F.peak * Math.pow(Math.max(0, 1 - (t - stop2) / F.ms), 2);
+    if (a <= 2e-3) {
+      if (flashEl.style.opacity !== "0") flashEl.style.opacity = "0";
+      return;
+    }
+    const b = btnBox();
+    flashEl.style.setProperty("--fx", b.cx + "px");
+    flashEl.style.setProperty("--fy", b.cy + "px");
+    flashEl.style.opacity = a.toFixed(3);
   }
   function runWipe() {
     fuseLive = false;
@@ -1792,6 +1955,19 @@
     })();
   }
   function frame(now) {
+    if (popAt && !reduced) {
+      const stop2 = CFG.splash.pop && CFG.splash.pop.hitStopMs || 0;
+      if (now - popAt < stop2) {
+        if (popFrozen) {
+          paintFlash(now);
+          return power;
+        }
+        popFrozen = true;
+      } else if (!popReleased) {
+        popReleased = true;
+        popRelease(now);
+      }
+    }
     updatePower(now);
     const p2 = power;
     if (!firing) updateLoop(p2);
@@ -1812,6 +1988,10 @@
       drawFuse();
       paintFuse(now);
     } else paintChrome(p2);
+    if (!reduced) {
+      drawRings(now);
+      paintFlash(now);
+    }
     return p2;
   }
 

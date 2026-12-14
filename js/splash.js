@@ -32,6 +32,7 @@ let onDone = null;
 let power = 0, writeU = 0;
 let firing = false, fireStart = 0, live = false;
 let fuseStart = 0;
+let flashEl = null;
 
 export const isLive = () => live;
 /* 0 while idle, 1 for the whole length of the press cue — the phase-lock gauge
@@ -43,6 +44,9 @@ export const progress = () => writeU;
 export function init(canvas, button, name, wipe) {
   cv = canvas; ctx = cv.getContext('2d');
   btn = button; nameEl = name; wipeEl = wipe;
+  flashEl = document.createElement('div');
+  flashEl.id = 'splash-flash'; flashEl.setAttribute('aria-hidden', 'true');
+  cv.parentElement.appendChild(flashEl);
 
   buildGeometry();
   size();
@@ -74,6 +78,8 @@ export function reset() {
   wipeEl.style.display = 'none';
   wipeEl.style.right = '100%';
   fuseStart = 0; fuseArcs.length = 0; fuseLive = false;
+  popAt = 0; popFrozen = false; popReleased = false; rings.length = 0;
+  if (flashEl) flashEl.style.opacity = '0';
   btn.classList.remove('blown');
   btn.style.cssText = '';
   btn.disabled = false;
@@ -218,7 +224,7 @@ function updateLoop(p) {
 function updatePower(now) {
   let target;
   if (firing) {
-    const k = Math.min(1, (now - fireStart) / CFG.splash.writeMs);
+    const k = Math.min(1, Math.max(0, (now - fireStart) / CFG.splash.writeMs));   // 0 through the hit-stop
     target = 1;
     power = Math.max(power, k);
     // Gentle ease-in so the head leans into the first stroke instead of
@@ -242,7 +248,7 @@ function updatePower(now) {
    ease would read as a dimmer being turned down. */
 function paintFuse(now) {
   const F = CFG.splash;
-  const t = (now - fuseStart) / 1000;
+  const t = Math.max(0, (now - fuseStart) / 1000);   // < 0 during the hit-stop: the white-hot impact frame
   const spike = F.fuseSpike, fall = F.fuseFall, ember = F.fuseEmber;
 
   let hot, edge, glow, label;
@@ -831,6 +837,15 @@ function sparkColour(t) {
   return [30 - 25 * k, 218 - 130 * k, 255 - 90 * k];
 }
 
+/* Burst sparks off the plate: the fuse's colour, not the ink's. White-hot at
+   ejection, amber, Ares red, then a dark ember. */
+function hotColour(t) {
+  if (t < 0.15) { const k = t / 0.15; return [255, 240 - 70 * k, 225 - 135 * k]; }
+  if (t < 0.5)  { const k = (t - 0.15) / 0.35; return [255, 170 - 110 * k, 90 - 60 * k]; }
+  const k = Math.min(1, (t - 0.5) / 0.5);
+  return [255 - 115 * k, 60 - 60 * k, 30 - 20 * k];
+}
+
 function drawSparks() {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -851,7 +866,7 @@ function drawSparks() {
     const s = sparks[i];
     const t = s.age / s.life;
     const a = (1 - t) * (1 - t * 0.4);
-    const [r, g, b] = sparkColour(t);
+    const [r, g, b] = s.hot ? hotColour(t) : sparkColour(t);
 
     // streak from where it was to where it is: length follows speed, which
     // is what makes it read as ejection rather than a dot
@@ -863,7 +878,8 @@ function drawSparks() {
     ctx.stroke();
 
     if (t < 0.5) {
-      ctx.fillStyle = `rgba(200,250,255,${(a * (1 - t * 2) * 0.8).toFixed(3)})`;
+      ctx.fillStyle = s.hot ? `rgba(255,236,220,${(a * (1 - t * 2) * 0.9).toFixed(3)})`
+                            : `rgba(200,250,255,${(a * (1 - t * 2) * 0.8).toFixed(3)})`;
       ctx.fillRect(s.x - s.w * 0.5, s.y - s.w * 0.5, s.w * 1.3, s.w * 1.3);
     }
 
@@ -881,15 +897,99 @@ function drawSparks() {
 export function fire() {
   if (firing || !live) return;
   firing = true; live = false;
-  fireStart = performance.now();
+  const now = performance.now();
+  const P = CFG.splash.pop || {};
+  const stop = reduced ? 0 : (P.hitStopMs || 0);
+  popAt = now; popFrozen = false; popReleased = false;
+  // everything that follows the strike starts when the freeze lets go
+  fireStart = now + stop;
+  fuseStart = now + stop;
   btn.disabled = true;
-  fuseStart = performance.now();
   btn.classList.add('blown');          // snaps the corner brackets off
   fuseLive = true;                     // crackle runs until the wipe
   loopOn = false; audio.loopStop();
-  audio.cue(CFG.splash.sfx);
+  audio.cue(CFG.splash.sfx);           // sound lands on contact, during the freeze
+  if (P.thump) audio.thump(P.thump);
   // cut, then hold the finished mark with the arcs still crackling over it
-  setTimeout(runWipe, CFG.splash.writeMs + CFG.splash.holdMs);
+  setTimeout(runWipe, stop + CFG.splash.writeMs + CFG.splash.holdMs);
+}
+
+/* ---- POP: hit-stop, flash, shockwave, spark burst (CFG.splash.pop) ---- */
+let popAt = 0, popFrozen = false, popReleased = false;
+const rings = [];
+
+function btnBox() {
+  const r = btn.getBoundingClientRect();
+  return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: r.width, h: r.height };
+}
+
+function popRelease(now) {
+  const P = CFG.splash.pop, R = P.ring, B = P.burst;
+  if (R) {
+    rings.push({ t0: now, a: 1 });
+    if (R.second) rings.push({ t0: now + (R.delay || 0), a: R.second });
+  }
+  if (B && B.n) {
+    const b = btnBox();
+    const [s0, s1] = B.speed || [6, 22], [l0, l1] = B.life || [14, 34];
+    for (let i = 0; i < B.n; i++) {
+      // a point on the plate's edge, thrown outward along the line from centre
+      const side = Math.random() * 2 * (b.w + b.h);
+      let x, y;
+      if (side < b.w)            { x = b.cx - b.w / 2 + side;               y = b.cy - b.h / 2; }
+      else if (side < b.w + b.h) { x = b.cx + b.w / 2;                      y = b.cy - b.h / 2 + side - b.w; }
+      else if (side < 2 * b.w + b.h) { x = b.cx + b.w / 2 - (side - b.w - b.h); y = b.cy + b.h / 2; }
+      else                       { x = b.cx - b.w / 2;                      y = b.cy + b.h / 2 - (side - 2 * b.w - b.h); }
+      // aspect-corrected so the flat plate still throws a round burst
+      const ang = Math.atan2((y - b.cy) * (b.w / b.h), x - b.cx) + (Math.random() - 0.5) * 0.7;
+      const spd = s0 + (s1 - s0) * Math.random() * Math.random();
+      sparks.push({
+        x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 1.5,
+        age: 0, life: l0 + Math.random() * (l1 - l0),
+        w: 0.8 + Math.random() * 1.6, hot: true,
+        fork: Math.random() < 0.22, forked: false
+      });
+    }
+  }
+}
+
+function drawRings(now) {
+  const R = CFG.splash.pop && CFG.splash.pop.ring;
+  if (!R || !rings.length) return;
+  const b = btnBox();
+  const r0 = b.w * 0.5, r1 = Math.max(W, H) * (R.reach || 0.4);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const q = rings[i];
+    const u = (now - q.t0) / R.ms;
+    if (u < 0) continue;
+    if (u >= 1) { rings.splice(i, 1); continue; }
+    const e = 1 - Math.pow(1 - u, 3);                 // fast out, slow settle
+    const rad = r0 + (r1 - r0) * e;
+    const a = q.a * Math.pow(1 - u, 1.6);
+    const w = R.width || 3;
+    // glow built from wide faint strokes — shadowBlur on a screen-sized ring is too slow
+    for (const [lw, al, col] of [[w * 7, 0.10, '255,40,30'], [w * 2.6, 0.32, '255,70,45'], [w * (1 - 0.6 * u), 1, '255,215,195']]) {
+      ctx.strokeStyle = `rgba(${col},${(a * al).toFixed(3)})`;
+      ctx.lineWidth = lw;
+      ctx.beginPath(); ctx.ellipse(b.cx, b.cy, rad, rad * 0.92, 0, 0, 6.2832); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function paintFlash(now) {
+  const F = CFG.splash.pop && CFG.splash.pop.flash;
+  if (!flashEl || !F || !popAt) return;
+  const stop = CFG.splash.pop.hitStopMs || 0;
+  const t = now - popAt;
+  let a = t < stop ? F.peak : F.peak * Math.pow(Math.max(0, 1 - (t - stop) / F.ms), 2);
+  if (a <= 0.002) { if (flashEl.style.opacity !== '0') flashEl.style.opacity = '0'; return; }
+  const b = btnBox();
+  flashEl.style.setProperty('--fx', b.cx + 'px');
+  flashEl.style.setProperty('--fy', b.cy + 'px');
+  flashEl.style.opacity = a.toFixed(3);
 }
 
 function runWipe() {
@@ -907,6 +1007,14 @@ function runWipe() {
 
 /* ================================================================== frame */
 export function frame(now) {
+  // hit-stop: the strike frame is drawn once, then held until the freeze lets go
+  if (popAt && !reduced) {
+    const stop = (CFG.splash.pop && CFG.splash.pop.hitStopMs) || 0;
+    if (now - popAt < stop) {
+      if (popFrozen) { paintFlash(now); return power; }
+      popFrozen = true;
+    } else if (!popReleased) { popReleased = true; popRelease(now); }
+  }
   updatePower(now);
   const p = power;
   if (!firing) updateLoop(p);
@@ -933,5 +1041,6 @@ export function frame(now) {
 
   if (fuseStart) { updateFuse(now); drawFuse(); paintFuse(now); }
   else paintChrome(p);
+  if (!reduced) { drawRings(now); paintFlash(now); }
   return p;
 }
