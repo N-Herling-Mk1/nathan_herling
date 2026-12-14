@@ -93,6 +93,11 @@ export const CFG = {
     fuseFall:  0.24,
     fuseEmber: 1.60,
 
+    /* After the blow the dead plate keeps shorting — red crackle across it until
+       the wipe starts. rate: chance of a burst per 60 Hz frame (0.22 ≈ 13 bursts
+       a second); double: chance a burst is two arcs; bright: relative to the blow. */
+    fuseCrackle: { rate: 0.22, double: 0.35, bright: 0.75 },
+
     /* on-press cue. Lives in assets/audio/, not inlined. */
     sfx: 'assets/audio/spark_5s.mp3',
 
@@ -236,7 +241,7 @@ export const CFG = {
     { at: 'MOUNT',   t: '  pelagic docked, rail live ....... ok' },
     { at: 'PLACARD', t: '  identity block mounted .......... ok' },
     { at: 'DECK',    t: '  desk surface raked .............. ok' },
-    { at: 'PRINT',   t: '  4 placards printed .............. ok' },
+    { at: 'PRINT',   t: '  5 placards printed .............. ok' },
     { at: 'LIVE',    t: '  init_home complete .............. ok' }
   ],
 
@@ -325,7 +330,32 @@ export const CFG = {
           + 'Bounding Real and Complex Quadratic Roots</b></li>'
           + '<li><b>Extending the Real (a,b) Parameterization to the Cubic: '
           + 'Vieta Conditions and the Classical Solution</b></li>'
-          + '</ol>' }
+          + '</ol>' },
+
+    /* Fifth face. kind 'app' mounts a js/apps/ module in the main area instead
+       of html — here the site cards (js/apps/websites.js). `app` doubles as the
+       URL hash, so nathanherling.com/#websites opens straight to it. `og` is the
+       site's social card, pulled into assets/sites/ by tools/fetch_og.py; if the
+       file is missing the card reads og:image off the live page instead. */
+    { label: 'Websites', kind: 'app', app: 'websites',
+      blurb: 'Sites I\'ve designed',
+      sites: [
+        { id: 'forge', name: 'FORGE', og: 'assets/sites/forge.png', tag: 'Bayesian posterior observatory',
+          url: 'https://forge-observatory.com/',
+          blurb: 'Web-hosted instrument for reading a trained model\'s posterior — '
+               + 'linearized-Laplace fast path against an HMC gold standard, diagnostic '
+               + 'gauges, live prior sweep. Self-hosted, Flask + Docker over a Cloudflare tunnel.' },
+        { id: 'helix', name: 'HELIX', og: 'assets/sites/helix.png', tag: 'Research hub',
+          url: 'https://n-herling-mk1.github.io/_HELIX_/',
+          blurb: 'Hub for the Evt2Vec / CutFormer event-representation work — '
+               + 'a Jaynes maximum-entropy reading of contrastive learning on detector events.' },
+        { id: 'crossfade', name: 'CROSSFADE', og: 'assets/sites/crossfade.png', tag: 'INFO 579 database project',
+          url: 'https://n-herling-mk1.github.io/INFO_579_Fa26_Proj1_CROSSFADE/#home',
+          repo: 'https://github.com/N-Herling-Mk1/INFO_579_Fa26_Proj1_CROSSFADE',
+          blurb: 'A between-genres streaming service for independent artists, carried '
+               + 'through three builds: relational design, a MySQL implementation, and '
+               + 'a MongoDB migration, each tested against business use cases.' }
+      ] }
   ],
 
   /* Tool tiles, right of the four deck cards. Not deck faces: a click docks
@@ -343,28 +373,7 @@ export const CFG = {
     /* Not mounted in the main area: newTab tiles open `url` in a browser tab of
        their own (see deck.js). The page lives in this repo under periodic/. */
     { id: 'periodic', label: 'Periodic',  glyph: 'atom',  blurb: 'Periodic table (new tab)',
-      url: 'periodic/index.html', newTab: true },
-    /* Links to websites I've designed. Mounted in the main area as a card per
-       site (js/apps/websites.js); each card opens its site in a new tab. Add a
-       site here, then rebuild js/site.js with tools/build.sh. */
-    { id: 'websites', label: 'Websites', glyph: 'globe', blurb: 'Sites I\'ve designed',
-      sites: [
-        { name: 'FORGE', tag: 'Bayesian posterior observatory',
-          url: 'https://forge-observatory.com/',
-          blurb: 'Web-hosted instrument for reading a trained model\'s posterior — '
-               + 'linearized-Laplace fast path against an HMC gold standard, diagnostic '
-               + 'gauges, live prior sweep. Self-hosted, Flask + Docker over a Cloudflare tunnel.' },
-        { name: 'HELIX', tag: 'Research hub',
-          url: 'https://n-herling-mk1.github.io/_HELIX_/',
-          blurb: 'Hub for the Evt2Vec / CutFormer event-representation work — '
-               + 'a Jaynes maximum-entropy reading of contrastive learning on detector events.' },
-        { name: 'CROSSFADE', tag: 'INFO 579 database project',
-          url: 'https://n-herling-mk1.github.io/INFO_579_Fa26_Proj1_CROSSFADE/#home',
-          repo: 'https://github.com/N-Herling-Mk1/INFO_579_Fa26_Proj1_CROSSFADE',
-          blurb: 'A between-genres streaming service for independent artists, carried '
-               + 'through three builds: relational design, a MySQL implementation, and '
-               + 'a MongoDB migration, each tested against business use cases.' }
-      ] }
+      url: 'periodic/index.html', newTab: true }
   ]
 };
 

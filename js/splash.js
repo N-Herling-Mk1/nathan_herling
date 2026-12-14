@@ -73,7 +73,7 @@ export function reset() {
   loopOn = false; audio.loopStop();
   wipeEl.style.display = 'none';
   wipeEl.style.right = '100%';
-  fuseStart = 0; fuseArcs.length = 0;
+  fuseStart = 0; fuseArcs.length = 0; fuseLive = false;
   btn.classList.remove('blown');
   btn.style.cssText = '';
   btn.disabled = false;
@@ -261,6 +261,9 @@ function paintFuse(now) {
     const k = Math.min(1, (t - spike - fall) / ember);
     const e = (1 - k) * (1 - k);
     hot = 0.10 * e; edge = 0.12 + 0.24 * e; glow = 7 * e; label = 0;
+    // crackle flashes the plate while it is still shorting
+    const f = fuseLive ? fuseFlash() : 0;
+    hot += 0.22 * f; edge = Math.min(1, edge + 0.45 * f); glow += 16 * f;
   }
 
   btn.style.borderColor = `rgba(${(200 + 55 * hot) | 0},${(32 + 150 * hot) | 0},${(42 + 130 * hot) | 0},${(0.22 + 0.78 * edge).toFixed(3)})`;
@@ -273,21 +276,41 @@ function paintFuse(now) {
    the signature discharge — the button is failing the way the ink conducts. */
 const fuseArcs = [];
 
+/* After the collapse the plate keeps shorting: intermittent red crackle across
+   the dead button, right up to the wipe (fuseLive drops in runWipe). Bursts are
+   aperiodic and a little dimmer than the blow itself so the spike still reads
+   as THE event. Rate and brightness: CFG.splash.fuseCrackle. */
+let fuseLive = false;
+
 function updateFuse(now) {
   const F = CFG.splash;
   const t = (now - fuseStart) / 1000;
-  if (t > F.fuseSpike + F.fuseFall) return;
+  let n, dim = 1;
+  if (t <= F.fuseSpike + F.fuseFall) n = kCount(1 + (Math.random() * 3 | 0));
+  else if (fuseLive) {
+    const C = F.fuseCrackle || {};
+    if (Math.random() >= kOdds(C.rate == null ? 0.22 : C.rate)) return;
+    n = 1 + (Math.random() < (C.double == null ? 0.35 : C.double) ? 1 : 0);
+    dim = (C.bright == null ? 0.75 : C.bright) * (0.6 + 0.4 * Math.random());
+  } else return;
   const r = btn.getBoundingClientRect();
-  const n = kCount(1 + (Math.random() * 3 | 0));
   for (let i = 0; i < n; i++) {
     // strike between the two vertical edges, at a random height inside the plate
     const y0 = r.top + r.height * (0.22 + Math.random() * 0.56);
     const y1 = r.top + r.height * (0.22 + Math.random() * 0.56);
     fuseArcs.push({
       x0: r.left + 2, y0, x1: r.right - 2, y1,
-      age: 0, life: 3 + Math.random() * 6, seed: Math.random() * 977
+      age: 0, life: 3 + Math.random() * 6, seed: Math.random() * 977, dim
     });
   }
+}
+
+/* brightest arc on the plate right now, 0..1 — lets the dead button flash
+   with each crackle instead of the arcs floating over a dark box */
+function fuseFlash() {
+  let m = 0;
+  for (const a of fuseArcs) m = Math.max(m, (a.dim || 1) * (1 - a.age / a.life));
+  return m;
 }
 
 function drawFuse() {
@@ -299,7 +322,7 @@ function drawFuse() {
   for (let i = fuseArcs.length - 1; i >= 0; i--) {
     const a = fuseArcs[i];
     const t = a.age / a.life;
-    const al = Math.sin((1 - t) * Math.PI * 0.5);
+    const al = Math.sin((1 - t) * Math.PI * 0.5) * (a.dim || 1);
     const dx = a.x1 - a.x0, dy = a.y1 - a.y0;
     const len = Math.hypot(dx, dy) || 1;
     const nx = -dy / len, ny = dx / len;
@@ -862,6 +885,7 @@ export function fire() {
   btn.disabled = true;
   fuseStart = performance.now();
   btn.classList.add('blown');          // snaps the corner brackets off
+  fuseLive = true;                     // crackle runs until the wipe
   loopOn = false; audio.loopStop();
   audio.cue(CFG.splash.sfx);
   // cut, then hold the finished mark with the arcs still crackling over it
@@ -869,6 +893,7 @@ export function fire() {
 }
 
 function runWipe() {
+  fuseLive = false;                    // last arcs burn out under the wipe
   wipeEl.style.display = 'block';
   const t0 = performance.now(), dur = CFG.splash.wipeMs;
   (function step() {

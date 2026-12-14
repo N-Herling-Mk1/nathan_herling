@@ -87,6 +87,8 @@ export function init() {
     top.appendChild(b); cards.push(b);
   });
 
+  top.style.setProperty('--cards', N());
+
   /* ---- tool tiles ---- */
   const T = CFG.tools || [];
   top.style.setProperty('--tools', T.length);
@@ -343,11 +345,21 @@ function open(i) {
   openIdx = i; openTool = null;
   swingTo(i);
   dock();
+  if (p.kind === 'app' && p.app && tools.has(p.app)) {
+    // a deck face backed by a js/apps/ module (e.g. Websites): same mount path as
+    // a tool tile, but it lives on the deck and the hash is its app id
+    tools.open(p.app, showView(pad(i), p.label, 'app-host'));
+    markTools(); setHash(p.app);
+    return;
+  }
   const isPdf = p.kind === 'pdf' && p.target;
   const body = showView(pad(i), p.label, isPdf ? 'pdf' : '');
   body.innerHTML = (RENDER[isPdf ? 'pdf' : p.kind] || RENDER.page)(p);
   markTools(); setHash('');
 }
+
+/* deck faces with kind 'app' answer to their app id as a hash, like tools do */
+const appPanel = id => CFG.panels.findIndex(p => p.kind === 'app' && p.app === id);
 
 function openToolById(id) {
   const t = (CFG.tools || []).find(x => x.id === id);
@@ -364,9 +376,13 @@ function openToolById(id) {
 /* Called from main.js for a #hash deep link once the desk is live. */
 export function openToolFromHash() {
   const id = decodeURIComponent(location.hash.slice(1));
-  return id ? openToolById(id) : false;
+  if (!id) return false;
+  const i = appPanel(id);
+  if (i >= 0) { if (!(mini && openIdx === i)) open(i); return true; }
+  return openToolById(id);
 }
-export const hasTool = id => !!(CFG.tools || []).find(x => x.id === id) && tools.has(id);
+export const hasTool = id => (appPanel(id) >= 0 && tools.has(id))
+  || (!!(CFG.tools || []).find(x => x.id === id) && tools.has(id));
 
 function markTools() {
   toolCards.forEach(b => b.setAttribute('aria-current', b.dataset.tool === openTool ? 'true' : 'false'));

@@ -65,7 +65,7 @@
 
 /* ---- top panel ---- */
 #top{grid-area:1 / 2 / 2 / 3;display:grid;gap:var(--gap);min-width:0;
-  grid-template-columns:repeat(4, minmax(0,1fr))}
+  grid-template-columns:repeat(var(--cards,4), minmax(0,1fr))}
 
 .card{position:relative;text-align:left;padding:11px 13px;min-width:0;
   border:1px solid var(--line-soft);background:rgba(7,13,20,.62);
@@ -80,6 +80,7 @@
 #top .card:nth-child(2){transition-delay:.07s}
 #top .card:nth-child(3){transition-delay:.14s}
 #top .card:nth-child(4){transition-delay:.21s}
+#top .card:nth-child(5){transition-delay:.28s}
 
 .card .n{font-size:8.5px;letter-spacing:.3em;color:var(--ink-faint)}
 .card .l{font-family:var(--display);font-weight:700;font-size:13px;
@@ -108,7 +109,7 @@
   #desk{grid-template-columns:minmax(0,1fr);
         grid-template-rows:var(--toph) minmax(0,1fr) auto}
   #rail{grid-area:3 / 1 / 4 / 2;grid-template-rows:none;
-        grid-template-columns:repeat(4,minmax(0,1fr));height:132px}
+        grid-template-columns:repeat(var(--cards,4),minmax(0,1fr));height:132px}
   #top{grid-area:1 / 1 / 2 / 2}
   #main{grid-area:2 / 1 / 3 / 2}
   .card .b{display:none}

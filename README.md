@@ -35,12 +35,13 @@ under `js/`, `assets/data/`, `assets/audio/` or `assets/fonts/`.
     assets/brand/       the NH mark + make_icons.py to regenerate the ladder
     assets/fonts/       self-hosted Orbitron + Share Tech Mono
     assets/og/          social card images
-    tools/              build.sh, og-card.html + make-og.py, fetch_icons.py, build_gallery.py
+    tools/              build.sh, og-card.html + make-og.py, fetch_icons.py, fetch_og.py, build_gallery.py
     assets/data/        signature vector data, traced from the ink scan
     assets/audio/       splash spark cue, charged-bed loop, and their source wavs
     assets/cv/          CV pdf, embedded by deck face 1
     assets/linkicons/   icons pulled by tools/fetch_icons.py for the Link Dock
     assets/gallery/     one folder per Gallery album, plus generated _thumbs/
+    assets/sites/       social cards for the Websites face, from tools/fetch_og.py
 
 ## The five acts
 
@@ -76,7 +77,7 @@ Acts 2 and 3 run as one continuous timeline off a single `t0`.
 | `apps/linkdock.js` | T2 — drop a URL, resolve its icon, export `data/links.json` |
 | `apps/gallery.js` | T3 — image viewer over `data/gallery.json`, albums in `assets/gallery/` |
 | `apps/planner.js` | T4 — weekly class planner over `data/planner.json` |
-| `apps/websites.js` | T6 — cards linking to sites I've designed (list in `CFG.tools`) |
+| `apps/websites.js` | deck face 05 — cards for sites I've designed, led by each site's social card |
 | `apps/courses.js` | shared course catalog: validation, time parsing, clash check, course card |
 | `apps/ui.js` | shared by the tools: element builder, status bar, JSON loader |
 | `periodic/` | T5 — periodic table mini-site, own page, opened in a new tab (`newTab` tile) |

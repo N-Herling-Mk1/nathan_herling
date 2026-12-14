@@ -97,6 +97,10 @@
       fuseSpike: 0.06,
       fuseFall: 0.24,
       fuseEmber: 1.6,
+      /* After the blow the dead plate keeps shorting — red crackle across it until
+         the wipe starts. rate: chance of a burst per 60 Hz frame (0.22 ≈ 13 bursts
+         a second); double: chance a burst is two arcs; bright: relative to the blow. */
+      fuseCrackle: { rate: 0.22, double: 0.35, bright: 0.75 },
       /* on-press cue. Lives in assets/audio/, not inlined. */
       sfx: "assets/audio/spark_5s.mp3",
       /* Charged bed. Starts the moment proximity pushes the page past loopOn and
@@ -260,7 +264,7 @@
       { at: "MOUNT", t: "  pelagic docked, rail live ....... ok" },
       { at: "PLACARD", t: "  identity block mounted .......... ok" },
       { at: "DECK", t: "  desk surface raked .............. ok" },
-      { at: "PRINT", t: "  4 placards printed .............. ok" },
+      { at: "PRINT", t: "  5 placards printed .............. ok" },
       { at: "LIVE", t: "  init_home complete .............. ok" }
     ],
     /* The four deck faces. Order is deliberate: credential, then the work, then
@@ -301,6 +305,44 @@
         target: "",
         blurb: "Root geometry and the folded plane",
         body: `<p>Independent work, intended for publication.</p><p>A bound relating a quadratic's focus to its roots, and a real (a,b) chart that puts the real and complex root classes on one flat page \u2014 the folded plane \u2014 using real parameters only, with no imaginary coordinate.</p><h4>Planned publications</h4><p class="wt">Submitting Fall 2026. Working titles.</p><ol class="pubs"><li><b>Vieta Conditions and a Real (a,b) Parameterization: Bounding Real and Complex Quadratic Roots</b></li><li><b>Extending the Real (a,b) Parameterization to the Cubic: Vieta Conditions and the Classical Solution</b></li></ol>`
+      },
+      /* Fifth face. kind 'app' mounts a js/apps/ module in the main area instead
+         of html — here the site cards (js/apps/websites.js). `app` doubles as the
+         URL hash, so nathanherling.com/#websites opens straight to it. `og` is the
+         site's social card, pulled into assets/sites/ by tools/fetch_og.py; if the
+         file is missing the card reads og:image off the live page instead. */
+      {
+        label: "Websites",
+        kind: "app",
+        app: "websites",
+        blurb: "Sites I've designed",
+        sites: [
+          {
+            id: "forge",
+            name: "FORGE",
+            og: "assets/sites/forge.png",
+            tag: "Bayesian posterior observatory",
+            url: "https://forge-observatory.com/",
+            blurb: "Web-hosted instrument for reading a trained model's posterior \u2014 linearized-Laplace fast path against an HMC gold standard, diagnostic gauges, live prior sweep. Self-hosted, Flask + Docker over a Cloudflare tunnel."
+          },
+          {
+            id: "helix",
+            name: "HELIX",
+            og: "assets/sites/helix.png",
+            tag: "Research hub",
+            url: "https://n-herling-mk1.github.io/_HELIX_/",
+            blurb: "Hub for the Evt2Vec / CutFormer event-representation work \u2014 a Jaynes maximum-entropy reading of contrastive learning on detector events."
+          },
+          {
+            id: "crossfade",
+            name: "CROSSFADE",
+            og: "assets/sites/crossfade.png",
+            tag: "INFO 579 database project",
+            url: "https://n-herling-mk1.github.io/INFO_579_Fa26_Proj1_CROSSFADE/#home",
+            repo: "https://github.com/N-Herling-Mk1/INFO_579_Fa26_Proj1_CROSSFADE",
+            blurb: "A between-genres streaming service for independent artists, carried through three builds: relational design, a MySQL implementation, and a MongoDB migration, each tested against business use cases."
+          }
+        ]
       }
     ],
     /* Tool tiles, right of the four deck cards. Not deck faces: a click docks
@@ -329,36 +371,6 @@
         blurb: "Periodic table (new tab)",
         url: "periodic/index.html",
         newTab: true
-      },
-      /* Links to websites I've designed. Mounted in the main area as a card per
-         site (js/apps/websites.js); each card opens its site in a new tab. Add a
-         site here, then rebuild js/site.js with tools/build.sh. */
-      {
-        id: "websites",
-        label: "Websites",
-        glyph: "globe",
-        blurb: "Sites I've designed",
-        sites: [
-          {
-            name: "FORGE",
-            tag: "Bayesian posterior observatory",
-            url: "https://forge-observatory.com/",
-            blurb: "Web-hosted instrument for reading a trained model's posterior \u2014 linearized-Laplace fast path against an HMC gold standard, diagnostic gauges, live prior sweep. Self-hosted, Flask + Docker over a Cloudflare tunnel."
-          },
-          {
-            name: "HELIX",
-            tag: "Research hub",
-            url: "https://n-herling-mk1.github.io/_HELIX_/",
-            blurb: "Hub for the Evt2Vec / CutFormer event-representation work \u2014 a Jaynes maximum-entropy reading of contrastive learning on detector events."
-          },
-          {
-            name: "CROSSFADE",
-            tag: "INFO 579 database project",
-            url: "https://n-herling-mk1.github.io/INFO_579_Fa26_Proj1_CROSSFADE/#home",
-            repo: "https://github.com/N-Herling-Mk1/INFO_579_Fa26_Proj1_CROSSFADE",
-            blurb: "A between-genres streaming service for independent artists, carried through three builds: relational design, a MySQL implementation, and a MongoDB migration, each tested against business use cases."
-          }
-        ]
       }
     ]
   };
@@ -1024,6 +1036,7 @@
     wipeEl.style.right = "100%";
     fuseStart = 0;
     fuseArcs.length = 0;
+    fuseLive = false;
     btn.classList.remove("blown");
     btn.style.cssText = "";
     btn.disabled = false;
@@ -1180,6 +1193,10 @@
       edge = 0.12 + 0.24 * e;
       glow = 7 * e;
       label = 0;
+      const f = fuseLive ? fuseFlash() : 0;
+      hot += 0.22 * f;
+      edge = Math.min(1, edge + 0.45 * f);
+      glow += 16 * f;
     }
     btn.style.borderColor = `rgba(${200 + 55 * hot | 0},${32 + 150 * hot | 0},${42 + 130 * hot | 0},${(0.22 + 0.78 * edge).toFixed(3)})`;
     btn.style.boxShadow = `0 0 ${glow.toFixed(1)}px rgba(255,${74 + 120 * hot | 0},${61 + 110 * hot | 0},${(0.25 + 0.6 * edge).toFixed(3)})`;
@@ -1187,12 +1204,19 @@
     btn.style.background = `linear-gradient(180deg, rgba(200,32,42,${(0.16 * edge).toFixed(3)}), rgba(120,10,16,${(0.28 * edge).toFixed(3)}))`;
   }
   var fuseArcs = [];
+  var fuseLive = false;
   function updateFuse(now) {
     const F = CFG.splash;
     const t = (now - fuseStart) / 1e3;
-    if (t > F.fuseSpike + F.fuseFall) return;
+    let n, dim = 1;
+    if (t <= F.fuseSpike + F.fuseFall) n = kCount(1 + (Math.random() * 3 | 0));
+    else if (fuseLive) {
+      const C = F.fuseCrackle || {};
+      if (Math.random() >= kOdds(C.rate == null ? 0.22 : C.rate)) return;
+      n = 1 + (Math.random() < (C.double == null ? 0.35 : C.double) ? 1 : 0);
+      dim = (C.bright == null ? 0.75 : C.bright) * (0.6 + 0.4 * Math.random());
+    } else return;
     const r = btn.getBoundingClientRect();
-    const n = kCount(1 + (Math.random() * 3 | 0));
     for (let i = 0; i < n; i++) {
       const y0 = r.top + r.height * (0.22 + Math.random() * 0.56);
       const y1 = r.top + r.height * (0.22 + Math.random() * 0.56);
@@ -1203,9 +1227,15 @@
         y1,
         age: 0,
         life: 3 + Math.random() * 6,
-        seed: Math.random() * 977
+        seed: Math.random() * 977,
+        dim
       });
     }
+  }
+  function fuseFlash() {
+    let m = 0;
+    for (const a of fuseArcs) m = Math.max(m, (a.dim || 1) * (1 - a.age / a.life));
+    return m;
   }
   function drawFuse() {
     if (!fuseArcs.length) return;
@@ -1216,7 +1246,7 @@
     for (let i = fuseArcs.length - 1; i >= 0; i--) {
       const a = fuseArcs[i];
       const t = a.age / a.life;
-      const al = Math.sin((1 - t) * Math.PI * 0.5);
+      const al = Math.sin((1 - t) * Math.PI * 0.5) * (a.dim || 1);
       const dx = a.x1 - a.x0, dy = a.y1 - a.y0;
       const len = Math.hypot(dx, dy) || 1;
       const nx = -dy / len, ny = dx / len;
@@ -1743,12 +1773,14 @@
     btn.disabled = true;
     fuseStart = performance.now();
     btn.classList.add("blown");
+    fuseLive = true;
     loopOn = false;
     loopStop();
     cue(CFG.splash.sfx);
     setTimeout(runWipe, CFG.splash.writeMs + CFG.splash.holdMs);
   }
   function runWipe() {
+    fuseLive = false;
     wipeEl.style.display = "block";
     const t03 = performance.now(), dur = CFG.splash.wipeMs;
     (function step2() {
@@ -4824,20 +4856,35 @@
       return u;
     }
   };
-  var shown = (u) => u.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  var shown = (u) => u.replace(/^https?:\/\//, "").replace(/#.*$/, "").replace(/\/$/, "");
   function sites() {
-    const t = (CFG.tools || []).find((x) => x.id === "websites") || {};
-    return (t.sites || []).filter((s) => s && s.url);
+    const p2 = (CFG.panels || []).find((x) => x.app === "websites") || (CFG.tools || []).find((x) => x.id === "websites") || {};
+    return (p2.sites || []).filter((s) => s && s.url);
   }
   function icon(s) {
     const mono = h("span.ph", { text: (s.name || host3(s.url)).trim().charAt(0).toUpperCase() });
     const box2 = h("span.ws-icon", null, mono);
-    const src2 = s.icon || new URL(s.url).origin + "/favicon.ico";
+    let src2;
+    try {
+      src2 = s.icon || new URL(s.url).origin + "/favicon.ico";
+    } catch (e) {
+      return box2;
+    }
     const img = h("img", { alt: "", src: src2, referrerpolicy: "no-referrer" });
     img.addEventListener("load", () => {
       if (img.naturalWidth > 1) box2.replaceChildren(img);
     });
     return box2;
+  }
+  function ogFrom(html, base) {
+    try {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const m = doc.querySelector('meta[property="og:image"], meta[name="og:image"], meta[name="twitter:image"], meta[property="twitter:image"]');
+      const v = m && m.getAttribute("content");
+      return v ? new URL(v.trim(), base).href : null;
+    } catch (e) {
+      return null;
+    }
   }
   function mount5(root) {
     const list = sites();
@@ -4845,6 +4892,22 @@
     let dead = false;
     const cards2 = list.map((s, i) => {
       const dot = h("span.ws-dot", { title: "not checked yet" });
+      const shot2 = h("img", { alt: s.name + " social card", referrerpolicy: "no-referrer", loading: "lazy" });
+      const banner = h("div.ws-banner", { "data-state": "none", "data-mono": (s.name || "").slice(0, 1).toUpperCase() }, shot2);
+      const c = { s, dot, banner, shot: shot2, tried: /* @__PURE__ */ new Set() };
+      c.show = (src2) => {
+        if (!src2 || c.tried.has(src2) || banner.dataset.state === "ok") return;
+        c.tried.add(src2);
+        banner.dataset.state = "loading";
+        shot2.src = src2;
+      };
+      shot2.addEventListener("load", () => {
+        if (shot2.naturalWidth > 1) banner.dataset.state = "ok";
+      });
+      shot2.addEventListener("error", () => {
+        banner.dataset.state = "none";
+        if (c.liveOg) c.show(c.liveOg);
+      });
       const copy = h("button.app-btn", { type: "button", title: "Copy the address" }, "Copy link");
       copy.addEventListener("click", async (ev) => {
         ev.stopPropagation();
@@ -4858,10 +4921,11 @@
           if (!dead) copy.textContent = "Copy link";
         }, 1400);
       });
-      const card = h(
+      c.card = h(
         "li.ws-card",
         { "--i": i },
         h("a.ws-hit", { href: s.url, target: "_blank", rel: "noopener", "aria-label": "Open " + s.name + " in a new tab" }),
+        banner,
         h(
           "div.ws-head",
           null,
@@ -4878,11 +4942,12 @@
           "div.ws-actions",
           null,
           copy,
-          s.repo ? h("a.app-btn", { href: s.repo, target: "_blank", rel: "noopener", title: s.repo, onclick: (e) => e.stopPropagation() }, "Repo \u2197") : null,
+          s.repo ? h("a.app-btn", { href: s.repo, target: "_blank", rel: "noopener", title: s.repo }, "Repo \u2197") : null,
           h("a.app-btn.ws-open", { href: s.url, target: "_blank", rel: "noopener" }, "Open \u2197")
         )
       );
-      return { s, card, dot };
+      if (s.og) c.show(s.og);
+      return c;
     });
     const bar = h(
       "div.app-bar",
@@ -4895,24 +4960,38 @@
       )
     );
     const grid = h("ul.ws-grid", null, cards2.map((c) => c.card));
-    const empty = h("p.ws-empty", { text: "No sites listed \u2014 add them to the websites entry in CFG.tools (js/config.js)." });
+    const empty = h("p.ws-empty", { text: "No sites listed \u2014 add them to the Websites entry in CFG.panels (js/config.js)." });
     root.replaceChildren(h("div.app.app-websites", null, bar, h("div.app-statusrow", null, st.el), list.length ? grid : empty));
-    async function ping(c) {
-      c.dot.dataset.state = "probing";
-      c.dot.title = "checking\u2026";
+    async function timed(url2, mode) {
       const ctl = new AbortController();
       const t = setTimeout(() => ctl.abort(), PING_MS);
       try {
-        await fetch(c.s.url, { mode: "no-cors", cache: "no-store", signal: ctl.signal });
-        c.dot.dataset.state = "up";
-        c.dot.title = "host answered";
-        return true;
-      } catch (e) {
-        c.dot.dataset.state = "down";
-        c.dot.title = ctl.signal.aborted ? "no answer in " + PING_MS / 1e3 + " s" : "unreachable (" + e.message + ")";
-        return false;
+        return await fetch(url2, { mode, cache: "no-store", signal: ctl.signal });
       } finally {
         clearTimeout(t);
+      }
+    }
+    async function probe2(c) {
+      c.dot.dataset.state = "probing";
+      c.dot.title = "checking\u2026";
+      try {
+        const res = await timed(c.s.url, "cors");
+        if (res.ok) {
+          const og = ogFrom(await res.text(), res.url || c.s.url);
+          if (og) {
+            c.liveOg = og;
+            if (c.banner.dataset.state !== "ok" && c.banner.dataset.state !== "loading") c.show(og);
+          }
+          return { up: true, note: "HTTP " + res.status };
+        }
+        return { up: false, note: "HTTP " + res.status };
+      } catch (e) {
+      }
+      try {
+        await timed(c.s.url, "no-cors");
+        return { up: true, note: "host answered" };
+      } catch (e) {
+        return { up: false, note: e.name === "AbortError" ? "no answer in " + PING_MS / 1e3 + " s" : "unreachable" };
       }
     }
     async function pingAll() {
@@ -4920,18 +4999,20 @@
         st.set("no sites configured", "warn", 100);
         return;
       }
-      let done = 0, up = 0;
+      let done = 0;
       st.set("checking " + list.length + " site" + (list.length > 1 ? "s" : "") + " \u2026", "info", 5);
-      await Promise.all(cards2.map(async (c) => {
-        const ok = await ping(c);
-        if (dead) return;
+      const results = await Promise.all(cards2.map(async (c) => {
+        const r = await probe2(c);
+        if (dead) return r;
+        c.dot.dataset.state = r.up ? "up" : "down";
+        c.dot.title = r.note;
         done++;
-        if (ok) up++;
-        st.set("checked " + done + " / " + list.length + " \u2014 " + host3(c.s.url) + (ok ? " answered" : " did not answer"), "info", 5 + 95 * done / list.length);
+        st.set("checked " + done + " / " + list.length + " \u2014 " + host3(c.s.url) + ": " + r.note, "info", 5 + 95 * done / list.length);
+        return r;
       }));
       if (dead) return;
-      const down = cards2.filter((c) => c.dot.dataset.state === "down").map((c) => host3(c.s.url));
-      if (down.length) st.set(up + " of " + list.length + " answering \u2014 no answer from " + down.join(", "), "warn", 100);
+      const down = cards2.map((c, i) => results[i].up ? null : c.s.name + " (" + results[i].note + ")").filter(Boolean);
+      if (down.length) st.set(list.length - down.length + " of " + list.length + " answering \u2014 " + down.join(", "), "warn", 100);
       else st.set(list.length + " sites \xB7 all answering \u2014 click a card to open it in a new tab", "ok", 100);
     }
     pingAll();
@@ -5060,6 +5141,7 @@
       top.appendChild(b);
       cards.push(b);
     });
+    top.style.setProperty("--cards", N());
     const T = CFG.tools || [];
     top.style.setProperty("--tools", T.length);
     if (T.length) {
@@ -5279,12 +5361,19 @@
     openTool = null;
     swingTo(i);
     dock3();
+    if (p2.kind === "app" && p2.app && has(p2.app)) {
+      open(p2.app, showView(pad2(i), p2.label, "app-host"));
+      markTools();
+      setHash(p2.app);
+      return;
+    }
     const isPdf = p2.kind === "pdf" && p2.target;
     const body = showView(pad2(i), p2.label, isPdf ? "pdf" : "");
     body.innerHTML = (RENDER[isPdf ? "pdf" : p2.kind] || RENDER.page)(p2);
     markTools();
     setHash("");
   }
+  var appPanel = (id) => CFG.panels.findIndex((p2) => p2.kind === "app" && p2.app === id);
   function openToolById(id) {
     const t = (CFG.tools || []).find((x) => x.id === id);
     if (!t || !has(id)) return false;
@@ -5301,9 +5390,15 @@
   }
   function openToolFromHash() {
     const id = decodeURIComponent(location.hash.slice(1));
-    return id ? openToolById(id) : false;
+    if (!id) return false;
+    const i = appPanel(id);
+    if (i >= 0) {
+      if (!(mini && openIdx === i)) open2(i);
+      return true;
+    }
+    return openToolById(id);
   }
-  var hasTool = (id) => !!(CFG.tools || []).find((x) => x.id === id) && has(id);
+  var hasTool = (id) => appPanel(id) >= 0 && has(id) || !!(CFG.tools || []).find((x) => x.id === id) && has(id);
   function markTools() {
     toolCards.forEach((b) => b.setAttribute("aria-current", b.dataset.tool === openTool ? "true" : "false"));
   }

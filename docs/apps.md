@@ -1,4 +1,4 @@
-# Tools — Calendar, Link Dock, Gallery, Week, Periodic, Websites
+# Tools — Calendar, Link Dock, Gallery, Week, Periodic (+ the Websites deck face)
 
 Tool tiles sit to the right of the four deck cards (T1–T4). They are not deck
 faces: clicking one docks the deck into rail slot L4, exactly like opening a
@@ -11,7 +11,6 @@ face, and mounts the tool's app in the main area. Close / Esc unmounts it.
 | T3 Gallery | `gallery` | `js/apps/gallery.js` | `data/gallery.json` + `assets/gallery/` |
 | T4 Week | `planner` | `js/apps/planner.js` | `data/planner.json` (+ course catalog in `data/gallery.json`) |
 | T5 Periodic | `periodic` | `periodic/` (its own page) | `periodic/data/elements.json` |
-| T6 Websites | `websites` | `js/apps/websites.js` | none — the site list is `sites` on the `websites` entry in `CFG.tools` |
 
 Shared pieces: `js/apps/ui.js` (element builder, status/progress bar, JSON
 loader, file picker, localStorage wrapper), `js/apps/index.js` (id → module
@@ -227,20 +226,30 @@ A self-contained mini-site living in the repo at `periodic/`
   disk its boot screen says to serve the folder; over HTTP / Pages it just works.
 - Deep links: `nathanherling.com/periodic/#Fe`. Details in `periodic/README.md`.
 
-## Websites — sites I've designed
+## Websites — deck face 05
 
-T6 mounts one card per site: name, tag, address, a line on what it is, and
-**OPEN ↗** / **COPY LINK**. Clicking anywhere on a card opens the site in a new
-tab; the desk stays docked behind it.
+Websites is a face on the rotating deck (not a tool tile). Its panel entry in
+`CFG.panels` has `kind: 'app', app: 'websites'`: opening it docks the deck and
+mounts `js/apps/websites.js` in the main area, the same mount path a tool tile
+uses. Any future deck face can do the same with its own `app` id.
 
-- The list is `sites` on the `websites` entry in `CFG.tools` (`js/config.js`),
-  compiled into `js/site.js` — so unlike the JSON-backed tools it also works off
-  disk. Each entry: `{ name, url, tag?, blurb?, repo?, icon? }`. `repo` adds a
-  **REPO ↗** button; `icon` overrides the favicon lookup.
-- Adding a site: add an object to `sites`, then `tools/build.sh` (or just the
-  esbuild line) to rebuild `js/site.js`.
-- Icon: the site's own `/favicon.ico`, falling back to a monogram.
-- Status line: each site gets a no-cors ping (8 s timeout). A green dot means the
-  host answered, red means it did not; **RECHECK** runs it again. It cannot see
-  status codes — a host serving an error page still counts as answering.
+One card per site: the site's **social card** (og:image) across the top, then
+name, tag, address, a line on what it is, and **OPEN ↗** / **COPY LINK** (and
+**REPO ↗** if `repo` is set). Clicking anywhere on a card opens the site in a new tab.
+
+- The list is `sites` on the Websites entry in `CFG.panels` (`js/config.js`),
+  compiled into `js/site.js`, so it works off disk. Each entry:
+  `{ id, name, url, og?, tag?, blurb?, repo?, icon? }`.
+- **Social card**, in order: `og` (a local copy, `assets/sites/<id>.png`) → the
+  og:image / twitter:image read off the live page (only when the site sends CORS
+  headers — GitHub Pages does) → a monogram placeholder.
+- **Getting the local copies:** `python tools/fetch_og.py` (Pillow) reads the site
+  list out of `js/config.js`, fetches each page, downloads its og:image and saves
+  `assets/sites/<id>.png` (max 1200 px wide), with a progress bar per site.
+  `--force` re-fetches, `--dry-run` reports only. Commit the PNGs yourself.
+- **Status line:** each site is probed with a CORS fetch first (real HTTP status,
+  and the page text for the og:image), then a no-cors fetch (host answered, nothing
+  more). Green = up, red = down, hover the dot for the reason; **RECHECK** reruns it.
+- Adding a site: add an object to `sites`, run `tools/fetch_og.py`, rebuild
+  `js/site.js`, bump the `?v=` stamp in `index.html`.
 - Deep link: `nathanherling.com/#websites`.
