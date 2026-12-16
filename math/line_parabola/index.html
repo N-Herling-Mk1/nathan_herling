@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LINE–PARABOLA DISTANCE // MATHEMATICS</title>
+<meta name="description" content="Minimum distance between a line and a parabola as a two-variable optimization: partial derivatives, nullcline geometry, the pole at x = -1/(2m), and an interactive explorer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<script>
+MathJax = { tex: { inlineMath: [['\\(','\\)']], displayMath: [['\\[','\\]']] },
+            chtml: { scale: 0.96 } };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" defer></script>
+<style>
+:root{
+  --bg:#edf4f6; --panel:#f8fcfd; --white:#ffffff;
+  --ink:#0a2b38; --muted:#5b7f8d; --faint:#9db8c2; --edge:#c8dfe7;
+  --cyan:#0793bf; --cyan-deep:#056e91;
+  --amber:#cf7300; --amber-deep:#a35a00; --red:#e0421f;
+  --mono:'Share Tech Mono',ui-monospace,monospace;
+  --disp:'Orbitron',var(--mono);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--ink); font-family:var(--mono);
+  background-image:
+    linear-gradient(rgba(7,147,191,0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(7,147,191,0.05) 1px, transparent 1px);
+  background-size:28px 28px;
+  line-height:1.62; font-size:15px;
+}
+.wrap{max-width:900px;margin:0 auto;padding:30px 22px 48px}
+header{
+  border-bottom:1px solid var(--cyan); padding-bottom:14px; margin-bottom:8px; position:relative;
+}
+header::after{content:"";position:absolute;left:0;bottom:-1px;width:96px;height:3px;background:var(--amber)}
+.crumb{font-size:11px;letter-spacing:0.22em;color:var(--faint);text-transform:uppercase;margin-bottom:10px}
+.crumb a{color:var(--cyan-deep);text-decoration:none}
+h1{font-family:var(--disp);font-weight:700;font-size:22px;letter-spacing:0.16em;text-transform:uppercase;line-height:1.5}
+h1 .sub{color:var(--cyan-deep)}
+.byline{font-size:12.5px;color:var(--muted);letter-spacing:0.08em;margin-top:8px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 6px}
+.btn{
+  font-family:var(--mono);font-size:12px;letter-spacing:0.16em;text-transform:uppercase;
+  color:var(--cyan-deep);background:var(--white);border:1px solid var(--cyan);border-radius:2px;
+  padding:9px 18px;cursor:pointer;text-decoration:none;display:inline-block;transition:all .15s;
+}
+.btn:hover{box-shadow:0 0 0 3px rgba(7,147,191,0.14)}
+.btn.amber{border-color:var(--amber);color:var(--amber-deep)}
+.btn.amber:hover{box-shadow:0 0 0 3px rgba(207,115,0,0.15)}
+h2{
+  font-family:var(--disp);font-weight:500;font-size:13px;letter-spacing:0.24em;
+  text-transform:uppercase;color:var(--cyan-deep);
+  margin:34px 0 12px;padding-top:16px;border-top:1px dashed var(--edge);
+}
+h2 .n{color:var(--faint);margin-right:10px}
+p{margin:0 0 12px}
+.box{
+  background:var(--panel);border:1px solid var(--edge);border-left:3px solid var(--cyan);
+  padding:12px 18px;margin:16px 0;
+}
+.box.amber{border-left-color:var(--amber)}
+.box.red{border-left-color:var(--red)}
+.box .t{font-size:10.5px;letter-spacing:0.2em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+em{color:var(--amber-deep);font-style:normal}
+strong{color:var(--ink);font-weight:400;border-bottom:1px solid var(--cyan)}
+.explorer{
+  background:var(--panel);border:1px solid var(--edge);position:relative;padding:12px;margin:18px 0 8px;
+}
+.explorer::before,.explorer::after{content:"";position:absolute;width:14px;height:14px;border:2px solid var(--cyan)}
+.explorer::before{top:-2px;left:-2px;border-right:none;border-bottom:none}
+.explorer::after{bottom:-2px;right:-2px;border-left:none;border-top:none}
+.explorer iframe{display:block;width:100%;height:1150px;border:1px solid var(--edge);background:var(--white)}
+.note{font-size:12px;color:var(--faint);letter-spacing:0.06em;margin-top:8px}
+footer{margin-top:40px;padding-top:14px;border-top:1px solid var(--edge);font-size:11.5px;color:var(--faint);letter-spacing:0.08em}
+footer a{color:var(--cyan-deep);text-decoration:none}
+mjx-container{color:var(--ink)}
+mjx-container[display="true"]{margin:14px 0 !important;overflow-x:auto;overflow-y:hidden}
+@media(max-width:700px){.explorer iframe{height:1700px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="crumb"><a href="../../index.html#mathematics">nathanherling.com</a> // mathematics // line–parabola distance</div>
+  <h1>Minimum distance, line to parabola:<br><span class="sub">a two-variable optimization</span></h1>
+  <div class="byline">Nathan "Steve_" Herling · December 2026 · write-up + interactive explorer</div>
+</header>
+
+<div class="actions">
+  <a class="btn amber" href="line_parabola.pdf" download>Download PDF</a>
+  <a class="btn" href="nullcline_geometry.html" target="_blank" rel="noopener">Open explorer full page ↗</a>
+</div>
+
+<h2><span class="n">01</span>The problem</h2>
+<p>Take a point \(P\) on the parabola and a point \(Q\) on the line, each with its own parameter:</p>
+\[
+P(x) = (x,\;x^2), \qquad Q(t) = (t,\; mt+c), \qquad m \neq 0,
+\]
+<p>and minimize the squared distance between them as a function of <em>two</em> variables:</p>
+\[
+D(x,t) \;=\; (x-t)^2 + \bigl(x^2 - mt - c\bigr)^2 .
+\]
+<p>Treated this way the problem is solved with partial derivatives — and each partial turns out to be a classical geometric construction in disguise.</p>
+
+<h2><span class="n">02</span>The partials are orthogonality statements</h2>
+<p>With the residual vector \(R = P - Q\), the line direction \(v=(1,m)\), and the parabola tangent \(\tau=(1,2x)\):</p>
+\[
+\frac{\partial D}{\partial x} = 2(x-t) + 4x\,(x^2 - mt - c) \;=\; 2\,R\cdot \tau,
+\qquad
+\frac{\partial D}{\partial t} = -2(x-t) - 2m\,(x^2 - mt - c) \;=\; -2\,R\cdot v .
+\]
+<p>Setting a partial to zero demands that the connecting segment \(PQ\) be <strong>perpendicular to the curve whose endpoint that variable moves</strong>.</p>
+
+<h2><span class="n">03</span>The t-nullcline: foot of the perpendicular</h2>
+<p>\(\partial D/\partial t = 0\) says \(R \perp v\) — so \(Q\) is the foot of the perpendicular dropped from \(P\) onto the line. Solving:</p>
+\[
+t_\perp(x) \;=\; \frac{x + m(x^2 - c)}{1+m^2},
+\]
+<p>which is literally the scalar-projection coefficient — the same normal-equation structure as least squares with one regressor. Since \(\partial^2 D/\partial t^2 = 2(1+m^2) &gt; 0\) everywhere, this argmin map is single-valued and global for every \(x\); under gradient descent, trajectories slam onto this nullcline fast and then crawl along it. Substituting it back performs the profile reduction</p>
+\[
+\widetilde D(x) = D\bigl(x, t_\perp(x)\bigr) = \frac{(x^2 - mx - c)^2}{1+m^2},
+\qquad
+\widetilde D'(x) = \frac{2\,(2x-m)\,(x^2-mx-c)}{1+m^2},
+\]
+<p>recovering the point-to-line distance formula, with the full classification already factored: intersection roots of \(x^2-mx-c\), or the parallel-tangent condition \(2x = m\).</p>
+
+<h2><span class="n">04</span>The x-nullcline: intersection with the normal line</h2>
+<p>\(\partial D/\partial x = 0\) says \(R \perp \tau\) — so \(Q\) must sit on the <strong>normal line to the parabola at \(P\)</strong>. For fixed \(x\) that is a two-lines-intersect construction:</p>
+\[
+t_N(x) \;=\; \frac{x + 2x(x^2 - c)}{1 + 2mx}.
+\]
+<div class="box red">
+<div class="t">The singularity</div>
+<p>\(t_N\) is rational, with a pole at \(x_0 = -\tfrac{1}{2m}\). Geometrically: the normal at \(P(x)\) has slope \(-1/(2x)\), and it runs <em>parallel</em> to the line exactly when \(-1/(2x) = m\), i.e. \(x = -1/(2m)\). Two lines meet in one point — unless parallel. As \(x \to x_0\) the would-be intersection \(Q\) recedes along the line to infinity: the vertical asymptote. The sign flip of \(1+2mx\) across the pole is \(Q\) exiting one end of the line and re-entering from the other — a crossing through the point at infinity, in projective language.</p>
+<p style="margin:0">Degenerate case: at \(c^\ast = \tfrac12 + \tfrac{1}{4m^2}\) the line <em>is</em> the normal at \(P(x_0)\) — numerator and denominator vanish together (\(0/0\)) and every \(t\) is \(x\)-stationary on that slice.</p>
+</div>
+
+<h2><span class="n">05</span>Critical points</h2>
+<p>Critical points of \(D\) are the nullcline crossings \(t_\perp(x) = t_N(x)\): the segment \(PQ\) is a <strong>common normal</strong>, perpendicular to both curves at once. Clearing denominators reproduces the factorization above, so the crossings sit exactly at the roots of \((2x-m)(x^2-mx-c)\):</p>
+<div class="box">
+<div class="t">Disjoint curves — m² + 4c &lt; 0</div>
+<p style="margin:0">One crossing, at \(x^\ast = m/2\): tangent at \(P\) parallel to the line, minimal segment perpendicular to both, and
+\[
+d_{\min} = \frac{\lvert\, c + m^2/4 \,\rvert}{\sqrt{1+m^2}}
+\quad\text{at}\quad P = \Bigl(\tfrac{m}{2}, \tfrac{m^2}{4}\Bigr).
+\]</p>
+</div>
+<div class="box amber">
+<div class="t">Intersecting curves — m² + 4c &gt; 0</div>
+<p style="margin:0">Two \(D=0\) minima at the intersection abscissae, and \(x = m/2\) becomes the saddle between their basins — gradient descent is basin-dependent, with the saddle's stable manifold as separatrix.</p>
+</div>
+<p>The Hessian confirms it: \(\det H &gt; 0\) at \(x^\ast=m/2\) when the curves are disjoint, \(\det H &lt; 0\) when they intersect. The off-diagonal entry \(-2-4mx\) vanishes exactly at the pole abscissa \(x_0\) — the two coordinate directions decouple there.</p>
+
+<h2><span class="n">06</span>Explorer</h2>
+<p>Both planes live. Left: drag \(P\), watch the foot \(F\) and the normal hit \(Q\); push \(P\) through \(P_0 = (-\tfrac{1}{2m}, \tfrac{1}{4m^2})\) and watch \(Q\) streak to infinity. Right: the two nullclines, the pole, and the critical-point diamonds, recomputed live as \(m, c\) move. Overlays: the normal fan (whose envelope is the evolute) and the evolute itself, \(E(u) = (-4u^3,\, 3u^2 + \tfrac12)\), cusp at \((0,\tfrac12)\). Scroll to zoom, shift-drag to pan, ⌖ resets.</p>
+
+<div class="explorer">
+  <iframe src="nullcline_geometry.html" title="Nullcline geometry explorer" loading="lazy"></iframe>
+</div>
+<p class="note">If the embed misbehaves off-disk, use the full-page link above — the explorer is fully self-contained.</p>
+
+<footer>
+  ARES-LIGHT // <a href="../../index.html#mathematics">← back to mathematics</a> ·
+  <a href="line_parabola.pdf">line_parabola.pdf</a> ·
+  <a href="nullcline_geometry.html">nullcline_geometry.html</a>
+</footer>
+
+</div>
+</body>
+</html>

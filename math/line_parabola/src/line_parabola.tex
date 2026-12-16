@@ -1,0 +1,268 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage[dvipsnames]{xcolor}
+\usepackage[colorlinks=true,linkcolor=MidnightBlue,urlcolor=MidnightBlue]{hyperref}
+\usepackage{microtype}
+
+\definecolor{inkc}{HTML}{0A2B38}
+\definecolor{cyanc}{HTML}{056E91}
+\definecolor{amberc}{HTML}{A35A00}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+\newtheorem{definition}{Definition}
+
+\title{\color{inkc}\textbf{Minimum Distance Between a Line and a Parabola:\\ a Two-Variable Optimization and its Nullcline Geometry}}
+\author{Nathan ``Steve\_'' Herling\\ \small\texttt{nathanherling.com}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+We treat the minimum distance between the parabola $y=x^2$ and the line
+$y=mx+c$ as a genuinely two-variable problem: a point $P$ on the parabola, a
+point $Q$ on the line, and the squared distance $D(x,t)$ between them,
+optimized via partial derivatives. Each stationarity condition has an exact
+classical construction behind it: $\partial D/\partial t = 0$ is the foot of
+the perpendicular from $P$ onto the line, and $\partial D/\partial x = 0$
+places $Q$ on the normal line to the parabola at $P$. Both nullclines solve in
+closed form for $t$ as a function of $x$; the second is a rational map with a
+pole at $x_0 = -1/(2m)$, which we identify geometrically as the point where
+the parabola's normal runs parallel to the line, so the would-be intersection
+recedes to infinity. Critical points are the nullcline crossings, the
+double-perpendicularity condition reduces to the parallel-tangent rule
+$2x^\ast = m$ when the curves do not meet, and the profile reduction recovers
+the one-variable point-to-line formula. An interactive companion explorer
+accompanies this note.
+\end{abstract}
+
+\section{Setup}
+
+Parameterize the two curves independently:
+\[
+P(x) = \bigl(x,\; x^2\bigr) \ \text{on the parabola},
+\qquad
+Q(t) = \bigl(t,\; mt + c\bigr) \ \text{on the line},
+\]
+with $m \neq 0$ fixed throughout (the $m=0$ case degenerates to a one-variable
+problem). The squared Euclidean distance is the objective
+\begin{equation}
+D(x,t) \;=\; \lVert P - Q\rVert^2
+\;=\; (x-t)^2 + \bigl(x^2 - mt - c\bigr)^2 .
+\label{eq:objective}
+\end{equation}
+Working with $D$ rather than $\sqrt{D}$ changes nothing about the minimizers
+and keeps the calculus polynomial. Since $D$ is smooth, coercive in $t$ for
+fixed $x$, and grows like $x^4$ in $x$, a global minimum exists and occurs at
+a stationary point of the gradient.
+
+\section{The partial derivatives}
+
+Differentiating \eqref{eq:objective},
+\begin{align}
+\frac{\partial D}{\partial x}
+&= 2(x-t) + 4x\bigl(x^2 - mt - c\bigr),
+\label{eq:dDdx}\\[2pt]
+\frac{\partial D}{\partial t}
+&= -2(x-t) - 2m\bigl(x^2 - mt - c\bigr).
+\label{eq:dDdt}
+\end{align}
+Both have the same structure. Write the \emph{residual vector}
+$R = P - Q = \bigl(x - t,\; x^2 - mt - c\bigr)$, the \emph{line direction}
+$v = (1, m)$, and the \emph{parabola tangent} $\tau = (1, 2x)$. Then
+\begin{equation}
+\frac{\partial D}{\partial x} = 2\, R \cdot \tau,
+\qquad
+\frac{\partial D}{\partial t} = -2\, R \cdot v .
+\label{eq:dots}
+\end{equation}
+Stationarity in each variable is an \emph{orthogonality} statement: the
+connecting segment $PQ$ must be perpendicular to the curve along which that
+variable moves its endpoint.
+
+\section{The $t$-nullcline: the foot-of-perpendicular map}
+
+Set \eqref{eq:dDdt} to zero. By \eqref{eq:dots} this says $R \perp v$:
+the segment $PQ$ meets the line at a right angle, which is the defining
+property of the foot of the perpendicular from $P$. Solving the linear
+equation for $t$,
+\begin{equation}
+\boxed{\;
+t_\perp(x) \;=\; \frac{x + m\bigl(x^2 - c\bigr)}{1 + m^2}
+\;}
+\label{eq:tperp}
+\end{equation}
+which is precisely the scalar projection coefficient
+$t_\perp = \bigl(P - (0,c)\bigr)\cdot v / \lVert v\rVert^2$ — the same
+normal-equation structure as least squares with a single regressor. Three
+structural consequences:
+
+\begin{enumerate}
+\item \textbf{Uniform convexity in $t$.}
+$\partial^2 D/\partial t^2 = 2(1+m^2) > 0$ everywhere, so for each $x$ the
+minimizer in $t$ is unique and global: $t_\perp$ is a single-valued argmin
+map, defined for all $x$, with no folds. In the $(x,t)$ parameter plane it is
+itself a parabola.
+\item \textbf{Gradient flow splits into fast and slow phases.}
+Under the descent $\dot{(x,t)} = -\nabla D$, trajectories collapse quickly
+onto the $t$-nullcline (the uniformly convex direction) and then crawl along
+it: the interesting, quartic landscape lives entirely in $x$.
+\item \textbf{Profile reduction.} Substituting \eqref{eq:tperp} into
+\eqref{eq:objective} eliminates $t$ exactly:
+\begin{equation}
+\widetilde{D}(x) \;=\; D\bigl(x,\,t_\perp(x)\bigr)
+\;=\; \frac{\bigl(x^2 - mx - c\bigr)^2}{1 + m^2},
+\label{eq:profile}
+\end{equation}
+the squared point-to-line distance from $P(x)$ to the line — the one-variable
+formulation recovered, not assumed. Its derivative factors cleanly:
+\begin{equation}
+\widetilde{D}'(x) \;=\; \frac{2\,(2x - m)\bigl(x^2 - mx - c\bigr)}{1 + m^2}.
+\label{eq:factored}
+\end{equation}
+\end{enumerate}
+
+Equation \eqref{eq:factored} already contains the full classification: either
+$x^2 - mx - c = 0$ (the curves intersect; $D=0$ minima at the intersection
+abscissae) or $2x = m$ (the parallel-tangent condition, the interior minimum
+when the curves are disjoint), with the discriminant $m^2 + 4c$ deciding which
+regime holds. The threshold intercept for tangency is $c = -m^2/4$.
+
+\section{The $x$-nullcline: intersection with the normal line}
+
+Set \eqref{eq:dDdx} to zero. By \eqref{eq:dots} this says $R \perp \tau$: the
+point $Q$ must lie on the \emph{normal line} to the parabola at $P$. For fixed
+$x$, finding the stationary $t$ is therefore a classical construction — draw
+the normal at $P$, intersect it with the given line, read off the parameter.
+Solving the linear equation,
+\begin{equation}
+\boxed{\;
+t_N(x) \;=\; \frac{x + 2x\bigl(x^2 - c\bigr)}{1 + 2mx}
+\;}
+\label{eq:tnorm}
+\end{equation}
+a \emph{rational} map in $x$, singular where the denominator vanishes:
+\begin{equation}
+x_0 \;=\; -\frac{1}{2m}.
+\label{eq:pole}
+\end{equation}
+
+\begin{proposition}[Geometric meaning of the pole]
+At $x_0 = -1/(2m)$ the normal to the parabola at $P(x_0)$ is parallel to the
+line $y = mx + c$. Two lines in the plane intersect in exactly one point
+unless parallel; as $x \to x_0$ the normal swings toward parallelism and the
+intersection point recedes along the line to infinity, producing the vertical
+asymptote of $t_N$.
+\end{proposition}
+
+\begin{proof}
+The normal at $P(x)$ has slope $-1/(2x)$ (perpendicular to the tangent slope
+$2x$). Parallelism with the line requires $-1/(2x) = m$, i.e.\ $x = -1/(2m)$,
+which is exactly where $1 + 2mx = 0$ in \eqref{eq:tnorm}.
+\end{proof}
+
+\begin{remark}[Projective reading]
+The sign change of $1 + 2mx$ across $x_0$ is the intersection point leaving
+one end of the line and re-entering from the other — a crossing through the
+point at infinity in the projective completion. On the affine chart this
+appears as $t_N \to +\infty$ on one side of $x_0$ and $-\infty$ on the other.
+\end{remark}
+
+\begin{remark}[The degenerate intercept]
+If additionally the line passes through the normal at $P(x_0)$ itself, the
+two lines coincide rather than being parallel: every $t$ is then
+$x$-stationary along that slice. A short computation shows this happens at
+the single intercept
+\[
+c^\ast \;=\; \frac12 + \frac{1}{4m^2},
+\]
+at which the numerator of \eqref{eq:tnorm} vanishes together with the
+denominator ($0/0$). For $m=1$: $c^\ast = 3/4$.
+\end{remark}
+
+\section{Critical points and their geometry}
+
+A critical point of $D$ is a simultaneous solution of
+\eqref{eq:tperp} and \eqref{eq:tnorm} — a crossing of the two nullclines in
+the $(x,t)$ plane. At such a point the segment $PQ$ is perpendicular to
+\emph{both} curves: it is a common normal. Equating the two expressions and
+clearing denominators reproduces \eqref{eq:factored}: the crossings project
+exactly onto the roots of $(2x-m)(x^2-mx-c)$.
+
+\paragraph{Disjoint case ($m^2 + 4c < 0$).}
+The only real crossing is at $x^\ast = m/2$, where the parabola's tangent
+slope $2x^\ast$ equals $m$: at the minimizer the tangent at $P$ is parallel
+to the line, and the minimal segment is perpendicular to both. The minimum
+distance follows from \eqref{eq:profile}:
+\begin{equation}
+d_{\min} \;=\; \frac{\bigl|\,c + m^2/4\,\bigr|}{\sqrt{1 + m^2}}
+\qquad\text{attained at } P = \Bigl(\tfrac{m}{2},\, \tfrac{m^2}{4}\Bigr).
+\end{equation}
+
+\paragraph{Intersecting case ($m^2 + 4c > 0$).}
+The roots $x_\pm$ of $x^2 - mx - c$ give two global minima with $D = 0$, and
+$x = m/2$ becomes a saddle of the two-variable landscape sitting between
+their basins. Gradient descent is then basin-dependent, with the saddle's
+stable manifold as the separatrix.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.49\textwidth]{figs/fig_geometric.pdf}\hfill
+\includegraphics[width=0.49\textwidth]{figs/fig_nullclines.pdf}
+\caption{Left: the two constructions at a probe point $P$ — the foot $F$ of
+the perpendicular drop ($\partial D/\partial t = 0$) and the normal-line hit
+$Q$ ($\partial D/\partial x = 0$), with the singular point $P_0$ where the
+normal runs parallel to the line. Right: the corresponding nullclines in the
+$(x,t)$ parameter plane for $m=1$, $c=-2.4$; the diamond marks the unique
+critical point at $x^\ast = m/2 = 0.5$, and the dashed vertical is the pole
+$x_0 = -1/(2m)$.}
+\label{fig:panels}
+\end{figure}
+
+\section{Second-order check}
+
+The Hessian of $D$ is
+\[
+H(x,t) \;=\;
+\begin{pmatrix}
+2 + 12x^2 - 4(mt + c) & \;-2 - 4mx\\[2pt]
+-2 - 4mx & \;2(1 + m^2)
+\end{pmatrix}.
+\]
+Note the off-diagonal entry vanishes exactly at the pole abscissa
+$x = x_0$: there the two coordinate directions decouple. At the
+parallel-tangent critical point $(x^\ast, t^\ast) = (m/2,\, t_\perp(m/2))$
+one checks $\det H > 0$ and $H_{tt} > 0$ precisely when the curves are
+disjoint, confirming a local (hence global) minimum; when they intersect, the
+same point carries $\det H < 0$ — the saddle.
+
+\section{A remark on the evolute}
+
+The normal-line construction behind \eqref{eq:tnorm} assigns to each $x$ the
+full normal line at $P(x)$. The envelope of this family is the \emph{evolute}
+of the parabola,
+\[
+E(u) = \bigl(-4u^3,\; 3u^2 + \tfrac12\bigr),
+\]
+a semicubical parabola with cusp at $(0, \tfrac12)$. Its relevance here: the
+number of normals through a given external point — and hence the number of
+candidate solutions to point-to-parabola distance subproblems — changes from
+one to three across the evolute. The line version studied in this note sees
+the evolute indirectly, through the pole $x_0$ and the count of nullcline
+crossings as $(m,c)$ vary.
+
+\section{Companion explorer}
+
+An interactive HTML explorer accompanies this note: both panels of
+Figure~\ref{fig:panels} rendered live, with draggable probe point, sweep
+animation through the pole, normal-fan and evolute overlays, and
+zoom/pan on both the geometric and parameter planes.
+\[
+\texttt{nathanherling.com} \;\longrightarrow\; \text{Mathematics} \;\longrightarrow\; \text{Line--parabola distance}
+\]
+
+\end{document}

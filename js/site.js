@@ -350,7 +350,7 @@
         kind: "page",
         target: "",
         blurb: "Root geometry and the folded plane",
-        body: `<p>Independent work, intended for publication.</p><p>A bound relating a quadratic's focus to its roots, and a real (a,b) chart that puts the real and complex root classes on one flat page \u2014 the folded plane \u2014 using real parameters only, with no imaginary coordinate.</p><h4>Planned publications</h4><p class="wt">Submitting Fall 2026. Working titles.</p><ol class="pubs"><li><b>Vieta Conditions and a Real (a,b) Parameterization: Bounding Real and Complex Quadratic Roots</b></li><li><b>Extending the Real (a,b) Parameterization to the Cubic: Vieta Conditions and the Classical Solution</b></li></ol>`
+        body: `<p>Independent work, intended for publication.</p><p>A bound relating a quadratic's focus to its roots, and a real (a,b) chart that puts the real and complex root classes on one flat page \u2014 the folded plane \u2014 using real parameters only, with no imaginary coordinate.</p><h4>Planned publications</h4><p class="wt">Submitting Fall 2026. Working titles.</p><ol class="pubs"><li><b>Vieta Conditions and a Real (a,b) Parameterization: Bounding Real and Complex Quadratic Roots</b></li><li><b>Extending the Real (a,b) Parameterization to the Cubic: Vieta Conditions and the Classical Solution</b></li></ol><h4>Hosted write-ups</h4><p><b>Line\u2013parabola distance</b> \u2014 the minimum distance between a line and a parabola, kept as a genuine two-variable optimization. Each partial derivative is a classical construction: the foot of the perpendicular and the normal-line intersection, with a pole at x = \u22121/(2m) where the normal runs parallel to the line. Write-up (PDF) plus an interactive nullcline explorer.<a class="plink" href="math/line_parabola/index.html" target="_blank" rel="noopener">math/line_parabola</a></p>`
       },
       /* Fifth face. kind 'app' mounts a js/apps/ module in the main area instead
          of html — here the site cards (js/apps/websites.js). `app` doubles as the
@@ -387,6 +387,14 @@
             url: "https://n-herling-mk1.github.io/INFO_579_Fa26_Proj1_CROSSFADE/#home",
             repo: "https://github.com/N-Herling-Mk1/INFO_579_Fa26_Proj1_CROSSFADE",
             blurb: "A between-genres streaming service for independent artists, carried through three builds: relational design, a MySQL implementation, and a MongoDB migration, each tested against business use cases."
+          },
+          {
+            id: "gradfinder",
+            name: "GRAD_SCHOOL_FINDER",
+            tag: "Under construction",
+            url: "https://n-herling-mk1.github.io/GRAD_SCHOOL_FINDER/",
+            repo: "https://github.com/N-Herling-Mk1/GRAD_SCHOOL_FINDER",
+            blurb: "Coverage console for the graduate-program search \u2014 program tracking across states and deadlines. Under construction: layout and data model still moving."
           }
         ]
       }

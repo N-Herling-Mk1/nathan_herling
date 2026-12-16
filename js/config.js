@@ -368,7 +368,17 @@ export const CFG = {
           + 'Bounding Real and Complex Quadratic Roots</b></li>'
           + '<li><b>Extending the Real (a,b) Parameterization to the Cubic: '
           + 'Vieta Conditions and the Classical Solution</b></li>'
-          + '</ol>' },
+          + '</ol>'
+          + '<h4>Hosted write-ups</h4>'
+          + '<p><b>Line–parabola distance</b> — the minimum distance between '
+          + 'a line and a parabola, kept as a genuine two-variable '
+          + 'optimization. Each partial derivative is a classical '
+          + 'construction: the foot of the perpendicular and the normal-line '
+          + 'intersection, with a pole at x = −1/(2m) where the normal runs '
+          + 'parallel to the line. Write-up (PDF) plus an interactive '
+          + 'nullcline explorer.'
+          + '<a class="plink" href="math/line_parabola/index.html" '
+          + 'target="_blank" rel="noopener">math/line_parabola</a></p>' },
 
     /* Fifth face. kind 'app' mounts a js/apps/ module in the main area instead
        of html — here the site cards (js/apps/websites.js). `app` doubles as the
@@ -391,7 +401,13 @@ export const CFG = {
           repo: 'https://github.com/N-Herling-Mk1/INFO_579_Fa26_Proj1_CROSSFADE',
           blurb: 'A between-genres streaming service for independent artists, carried '
                + 'through three builds: relational design, a MySQL implementation, and '
-               + 'a MongoDB migration, each tested against business use cases.' }
+               + 'a MongoDB migration, each tested against business use cases.' },
+        { id: 'gradfinder', name: 'GRAD_SCHOOL_FINDER', tag: 'Under construction',
+          url: 'https://n-herling-mk1.github.io/GRAD_SCHOOL_FINDER/',
+          repo: 'https://github.com/N-Herling-Mk1/GRAD_SCHOOL_FINDER',
+          blurb: 'Coverage console for the graduate-program search — '
+               + 'program tracking across states and deadlines. Under construction: '
+               + 'layout and data model still moving.' }
       ] }
   ],
 
