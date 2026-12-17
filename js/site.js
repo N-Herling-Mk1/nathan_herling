@@ -220,8 +220,9 @@
       // absolute ceiling; the geometry solver usually binds first
       perspective: 1400,
       // must match #deck-stage perspective in css/deck.css
-      radius: 0.82,
-      // carousel radius as a multiple of card width
+      radius: 0.9,
+      // carousel radius as a multiple of card width; six faces
+      // need at least 0.87 or neighbouring placards intersect
       aspect: 0.63,
       // card height / card width
       togScale: 0.0165,
@@ -310,7 +311,7 @@
       { at: "MOUNT", t: "  pelagic docked, rail live ....... ok" },
       { at: "PLACARD", t: "  identity block mounted .......... ok" },
       { at: "DECK", t: "  desk surface raked .............. ok" },
-      { at: "PRINT", t: "  5 placards printed .............. ok" },
+      { at: "PRINT", t: "  6 placards printed .............. ok" },
       { at: "LIVE", t: "  init_home complete .............. ok" }
     ],
     /* The four deck faces. Order is deliberate: credential, then the work, then
@@ -397,9 +398,12 @@
             blurb: "Coverage console for the graduate-program search \u2014 program tracking across states and deadlines. Under construction: layout and data model still moving."
           }
         ]
-      }
+      },
+      /* Sixth face. The list itself is data/videos.json — edit that, not this. */
+      { label: "Videos", kind: "app", app: "videos", blurb: "Video list" }
     ],
-    /* Tool tiles, right of the four deck cards. Not deck faces: a click docks
+    /* Tool tiles, in the drawer under the deck cards. The drawer is closed on every
+       load; the arrow at the end of the card row opens it. Not deck faces: a click docks
        the deck and mounts the app (js/apps/<id>.js) in the main area. Data lives
        in data/ and is edited in the repo — see docs/apps.md. The id doubles as
        the URL hash, so nathanherling.com/#calendar opens straight to it. */
@@ -3344,10 +3348,10 @@
   }
   function place(rect2) {
     if (!docked || !rect2) return;
-    const pad3 = 10;
-    el2.style.left = rect2.left + pad3 + "px";
-    el2.style.top = rect2.top + pad3 + 12 + "px";
-    el2.style.width = Math.max(80, rect2.width - pad3 * 2) + "px";
+    const pad4 = 10;
+    el2.style.left = rect2.left + pad4 + "px";
+    el2.style.top = rect2.top + pad4 + 12 + "px";
+    el2.style.width = Math.max(80, rect2.width - pad4 * 2) + "px";
     el2.style.fontSize = Math.max(8.5, Math.min(14, rect2.width * 0.041)).toFixed(2) + "px";
   }
   function frame6(e) {
@@ -4482,7 +4486,7 @@
         if (done < total) status.set("loading thumbnails " + done + "/" + total, "info", Math.round(done / total * 100));
         else status.set((a ? a.title + " \xB7 " : "") + (a && a.groups.length ? a.groups.length + " courses \xB7 " : "") + total + " image" + (total === 1 ? "" : "s"), "ok", 100);
       };
-      const thumb = (im) => {
+      const thumb2 = (im) => {
         const i = st.list.indexOf(im);
         const t = h("img", { src: im.thumb || im.file, alt: im.title, decoding: "async" });
         t.addEventListener("load", tick3, { once: true });
@@ -4505,7 +4509,7 @@
         "li.gal-block",
         null,
         b.card,
-        b.imgs.length ? h("ul.gal-grid-inner", null, b.imgs.map(thumb)) : null
+        b.imgs.length ? h("ul.gal-grid-inner", null, b.imgs.map(thumb2)) : null
       )));
       if (!total && blocks.length) status.set((a ? a.title + " \xB7 " : "") + "no images match", "ok", 100);
       else if (total) status.set("loading thumbnails 0/" + total, "info", 0);
@@ -5501,8 +5505,195 @@
     };
   }
 
+  // js/apps/videos.js
+  var videos_exports = {};
+  __export(videos_exports, {
+    mount: () => mount6,
+    videoId: () => videoId
+  });
+
+  // data/videos.json
+  var videos_default = {
+    updated: "2026-12-16",
+    videos: [
+      {
+        url: "https://www.youtube.com/watch?v=QqcLRZdVBIg",
+        title: "Why the Speed of Light Is NOT a Speed - Leonard Susskind",
+        channel: "Susskind Speaks",
+        channelUrl: "https://www.youtube.com/@SusskindSpeaks",
+        note: ""
+      }
+    ]
+  };
+
+  // js/apps/videos.js
+  var SRC = "data/videos.json";
+  var OFF_DISK = location.protocol === "file:";
+  function videoId(url2) {
+    let u;
+    try {
+      u = new URL(url2);
+    } catch (e) {
+      return null;
+    }
+    const host4 = u.hostname.replace(/^(www|m|music)\./, "");
+    let id = null;
+    if (host4 === "youtu.be") id = u.pathname.slice(1).split("/")[0];
+    else if (host4 === "youtube.com" || host4 === "youtube-nocookie.com") {
+      id = u.searchParams.get("v") || (/^\/(?:embed|shorts|live|v)\/([^/?]+)/.exec(u.pathname) || [])[1];
+    }
+    return id && /^[\w-]{11}$/.test(id) ? id : null;
+  }
+  var pad2 = (n) => String(n + 1).padStart(2, "0");
+  var web = (u) => /^https?:\/\//i.test(u || "") ? u : null;
+  function thumb(v, big) {
+    const box2 = h("span.vd-thumb", { "aria-hidden": "true" });
+    const yt = "https://i.ytimg.com/vi/" + v.id + "/";
+    const tries = [v.thumb, big && yt + "maxresdefault.jpg", yt + "hqdefault.jpg"].filter(Boolean);
+    const next = () => {
+      const src2 = tries.shift();
+      if (!src2) {
+        box2.dataset.state = "none";
+        return;
+      }
+      const img = h("img", { alt: "", decoding: "async" });
+      img.addEventListener("load", () => {
+        if (img.naturalWidth <= 120 && tries.length) {
+          next();
+          return;
+        }
+        box2.replaceChildren(img);
+        box2.dataset.state = "ok";
+      });
+      img.addEventListener("error", next);
+      img.src = src2;
+    };
+    next();
+    return box2;
+  }
+  function mount6(root) {
+    const st = statusBar();
+    const screen = h("div.vd-screen");
+    const meta = h("div.vd-meta");
+    const list = h("ol.vd-list", { "aria-label": "Videos" });
+    const wrap2 = h("div.vd-wrap", { hidden: true }, h("div.vd-main", null, screen, meta), list);
+    const empty = h("p.vd-empty", { hidden: true, text: "No videos listed yet \u2014 add one to " + SRC + "." });
+    root.replaceChildren(h("div.app.app-videos", null, h("div.app-statusrow", null, st.el), wrap2, empty));
+    let dead = false, videos = [], rows = [], ready2 = "", readyKind = "ok";
+    function play2(v) {
+      if (OFF_DISK) {
+        window.open(v.url, "_blank", "noopener");
+        return;
+      }
+      const frame8 = h("iframe", {
+        src: "https://www.youtube-nocookie.com/embed/" + v.id + "?autoplay=1&rel=0",
+        title: v.title,
+        allow: "autoplay; encrypted-media; picture-in-picture; fullscreen",
+        allowfullscreen: true,
+        referrerpolicy: "strict-origin-when-cross-origin"
+        // YouTube refuses embeds without one
+      });
+      st.set("loading player \u2026", "info", 60);
+      frame8.addEventListener("load", () => {
+        if (!dead && frame8.isConnected) st.set("player loaded \u2014 " + v.title, "ok", 100);
+      });
+      screen.replaceChildren(frame8);
+      frame8.focus();
+    }
+    function select(i) {
+      const v = videos[i];
+      rows.forEach((r, k) => r.setAttribute("aria-current", k === i ? "true" : "false"));
+      screen.replaceChildren(
+        h(
+          "button.vd-play",
+          {
+            type: "button",
+            onclick: () => play2(v),
+            "aria-label": "Play " + v.title + (OFF_DISK ? " (opens YouTube in a new tab)" : "")
+          },
+          thumb(v, true),
+          h("span.vd-tri", { "aria-hidden": "true" })
+        )
+      );
+      const copy = h("button.app-btn", { type: "button", title: "Copy the address" }, "Copy link");
+      copy.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(v.url);
+          copy.textContent = "Copied";
+        } catch (e) {
+          copy.textContent = "Copy failed";
+        }
+        setTimeout(() => {
+          if (!dead) copy.textContent = "Copy link";
+        }, 1400);
+      });
+      const ch = web(v.channelUrl);
+      meta.replaceChildren(
+        h(
+          "div.vd-text",
+          null,
+          h("h3", { text: v.title }),
+          v.channel ? ch ? h("a.vd-ch", { href: ch, target: "_blank", rel: "noopener", text: v.channel }) : h("span.vd-ch", { text: v.channel }) : null,
+          v.note ? h("p.vd-note", { text: v.note }) : null
+        ),
+        h(
+          "div.app-actions",
+          null,
+          copy,
+          h("a.app-btn", { href: v.url, target: "_blank", rel: "noopener" }, "YouTube \u2197")
+        )
+      );
+      st.set(ready2, readyKind, 100);
+    }
+    function build(data, note) {
+      const raw = data && Array.isArray(data.videos) ? data.videos : [];
+      const bad = [];
+      videos = raw.map((v, i) => {
+        const id = v && videoId(v.url);
+        if (!id) {
+          bad.push(i + 1);
+          return null;
+        }
+        return { ...v, id, title: v.title || v.url };
+      }).filter(Boolean);
+      rows = videos.map((v, i) => h(
+        "button.vd-row",
+        { type: "button", onclick: () => select(i) },
+        h("span.vd-n", { text: pad2(i) }),
+        thumb(v, false),
+        h("span.vd-rt", null, h("span.vd-t", { text: v.title }), v.channel ? h("span.vd-c", { text: v.channel }) : null)
+      ));
+      list.replaceChildren(...rows.map((r) => h("li", null, r)));
+      wrap2.hidden = !videos.length;
+      empty.hidden = !!videos.length;
+      const extra = [note, bad.length ? "skipped entry " + bad.join(", ") + ": not a YouTube address" : ""].filter(Boolean);
+      readyKind = extra.length ? "warn" : "ok";
+      ready2 = [videos.length + (videos.length === 1 ? " video" : " videos")].concat(extra).join(" \xB7 ");
+      if (videos.length) select(0);
+      else st.set(ready2, readyKind, 100);
+    }
+    (async () => {
+      if (OFF_DISK) {
+        build(videos_default, "opened from disk, so play opens YouTube in a new tab");
+        return;
+      }
+      st.set("reading " + SRC + " \u2026", "info", 20);
+      const r = await loadJSON(SRC);
+      if (dead) return;
+      if (r.data) build(r.data);
+      else {
+        console.warn("[nh videos]", r.error || SRC + " missing");
+        build(videos_default, "could not read " + SRC + ", showing the built-in copy");
+      }
+    })();
+    return () => {
+      dead = true;
+      root.replaceChildren();
+    };
+  }
+
   // js/apps/index.js
-  var REGISTRY = { calendar: calendar_exports, linkdock: linkdock_exports, gallery: gallery_exports, planner: planner_exports, websites: websites_exports };
+  var REGISTRY = { calendar: calendar_exports, linkdock: linkdock_exports, gallery: gallery_exports, planner: planner_exports, websites: websites_exports, videos: videos_exports };
   var teardown2 = null;
   var has = (id) => Object.prototype.hasOwnProperty.call(REGISTRY, id);
   function open(id, root) {
@@ -5532,7 +5723,7 @@
   // js/deck.js
   var $2 = (s) => document.querySelector(s);
   var N = () => CFG.panels.length;
-  var pad2 = (n) => String(n + 1).padStart(2, "0");
+  var pad3 = (n) => String(n + 1).padStart(2, "0");
   var stage = null;
   var deck = null;
   var printer = null;
@@ -5542,6 +5733,8 @@
   var cards = [];
   var placards = [];
   var toolCards = [];
+  var drawer = null;
+  var drawerBtn = null;
   var ang = 0;
   var vel = 0;
   var target3 = null;
@@ -5570,6 +5763,7 @@
     image: '<svg class="g" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11"/><circle cx="5.5" cy="6" r="1.3"/><path d="M1.5 12l4-3.5 3 2.5 2.5-2 3.5 3"/></svg>',
     atom: '<svg class="g" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="8" cy="8" r="1.4"/><ellipse cx="8" cy="8" rx="6.5" ry="2.6"/><ellipse cx="8" cy="8" rx="6.5" ry="2.6" transform="rotate(60 8 8)"/><ellipse cx="8" cy="8" rx="6.5" ry="2.6" transform="rotate(-60 8 8)"/></svg>',
     globe: '<svg class="g" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><ellipse cx="8" cy="8" rx="2.8" ry="6.5"/><path d="M1.5 8h13M2.6 4.6h10.8M2.6 11.4h10.8"/></svg>',
+    chev: '<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 5.5L8 11l5.5-5.5"/></svg>',
     ext: '<svg class="x" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M4 1.5H1.5v7h7V6M6 1.5h2.5V4M8.5 1.5L4.5 5.5"/></svg>'
   };
   function init7() {
@@ -5579,12 +5773,15 @@
     top = $2("#top");
     view = $2("#view");
     toggles = $2("#toggles");
+    const row = document.createElement("div");
+    row.className = "top-row";
+    top.appendChild(row);
     CFG.panels.forEach((p2, i) => {
       const c = document.createElement("div");
       c.className = "placard";
       c.setAttribute("role", "button");
       c.tabIndex = -1;
-      c.innerHTML = '<span class="n">' + pad2(i) + '</span><span class="l">' + p2.label + '</span><span class="b">' + p2.blurb + "</span>";
+      c.innerHTML = '<span class="n">' + pad3(i) + '</span><span class="l">' + p2.label + '</span><span class="b">' + p2.blurb + "</span>";
       c.addEventListener("click", (ev) => {
         ev.stopPropagation();
         if (live2 && !mini && moved < 6) {
@@ -5597,7 +5794,7 @@
       const b = document.createElement("button");
       b.className = "card";
       b.type = "button";
-      b.innerHTML = '<span class="n">' + pad2(i) + '</span><span class="l">' + p2.label + '</span><span class="b">' + p2.blurb + "</span>";
+      b.innerHTML = '<span class="n">' + pad3(i) + '</span><span class="l">' + p2.label + '</span><span class="b">' + p2.blurb + "</span>";
       b.addEventListener("click", () => {
         if (live2) {
           if (mini) close2();
@@ -5617,17 +5814,30 @@
       b.addEventListener("focus", () => {
         if (live2 && !mini) swingTo(i);
       });
-      top.appendChild(b);
+      row.appendChild(b);
       cards.push(b);
     });
     top.style.setProperty("--cards", N());
     const T = CFG.tools || [];
     top.style.setProperty("--tools", T.length);
     if (T.length) {
-      const sep = document.createElement("span");
-      sep.className = "top-sep";
-      sep.setAttribute("aria-hidden", "true");
-      top.appendChild(sep);
+      drawerBtn = document.createElement("button");
+      drawerBtn.className = "card tools-btn";
+      drawerBtn.type = "button";
+      drawerBtn.setAttribute("aria-controls", "top-tools");
+      drawerBtn.innerHTML = '<span class="n">Tools</span>' + GLYPH.chev;
+      drawerBtn.addEventListener("click", () => {
+        if (!live2) return;
+        setDrawer(!drawer.classList.contains("open"));
+        snap();
+      });
+      row.appendChild(drawerBtn);
+      drawer = document.createElement("div");
+      drawer.id = "top-tools";
+      drawer.setAttribute("role", "group");
+      drawer.setAttribute("aria-label", "Tools");
+      top.appendChild(drawer);
+      setDrawer(false);
     }
     T.forEach((t, i) => {
       const b = document.createElement("button");
@@ -5635,6 +5845,7 @@
       b.type = "button";
       b.dataset.tool = t.id;
       b.title = t.blurb;
+      b.style.setProperty("--i", i);
       b.innerHTML = '<span class="n">T' + (i + 1) + (t.newTab ? GLYPH.ext : "") + '</span><span class="l">' + (GLYPH[t.glyph] || "") + "<span>" + t.label + '</span></span><span class="b">' + t.blurb + "</span>";
       if (t.newTab) {
         b.classList.add("ext");
@@ -5647,7 +5858,7 @@
           if (live2) openToolById(t.id);
         });
       }
-      top.appendChild(b);
+      drawer.appendChild(b);
       toolCards.push(b);
     });
     stage.addEventListener("pointerdown", (e) => {
@@ -5700,6 +5911,15 @@
     });
     onResize(place2);
     place2();
+  }
+  function setDrawer(on2) {
+    if (!drawer) return;
+    if (!on2 && drawer.contains(document.activeElement)) drawerBtn.focus();
+    drawer.classList.toggle("open", on2);
+    drawerBtn.setAttribute("aria-expanded", on2 ? "true" : "false");
+    const label = (on2 ? "Hide" : "Show") + " tools";
+    drawerBtn.setAttribute("aria-label", label);
+    drawerBtn.title = label;
   }
   var placeRetry = 0;
   function place2() {
@@ -5841,13 +6061,13 @@
     swingTo(i);
     dock3();
     if (p2.kind === "app" && p2.app && has(p2.app)) {
-      open(p2.app, showView(pad2(i), p2.label, "app-host"));
+      open(p2.app, showView(pad3(i), p2.label, "app-host"));
       markTools();
       setHash(p2.app);
       return;
     }
     const isPdf = p2.kind === "pdf" && p2.target;
-    const body = showView(pad2(i), p2.label, isPdf ? "pdf" : "");
+    const body = showView(pad3(i), p2.label, isPdf ? "pdf" : "");
     body.innerHTML = (RENDER[isPdf ? "pdf" : p2.kind] || RENDER.page)(p2);
     markTools();
     setHash("");
@@ -5880,6 +6100,7 @@
   var hasTool = (id) => appPanel(id) >= 0 && has(id) || !!(CFG.tools || []).find((x) => x.id === id) && has(id);
   function markTools() {
     toolCards.forEach((b) => b.setAttribute("aria-current", b.dataset.tool === openTool ? "true" : "false"));
+    if (drawerBtn) drawerBtn.classList.toggle("active", !!openTool);
   }
   function close2() {
     if (!mini) return;
@@ -5980,6 +6201,7 @@
     clearView();
     markTools();
     setHash("");
+    setDrawer(false);
     toggles.classList.remove("on");
     printer.classList.remove("on");
     placards.forEach((c) => {
@@ -6182,11 +6404,13 @@
     });
     const mainEl = $3("#main");
     if (mainEl && window.ResizeObserver) {
-      let seen2 = 0;
+      let seenW = 0, seenH = 0;
       new ResizeObserver(() => {
-        const w = mainEl.offsetWidth;
-        if (w > 40 && w !== seen2) {
-          seen2 = w;
+        const w = mainEl.offsetWidth, hgt = mainEl.offsetHeight;
+        if (w > 40 && (w !== seenW || hgt !== seenH)) {
+          seenW = w;
+          seenH = hgt;
+          placeOverlay();
           place2();
           place(rect("L2"));
         }

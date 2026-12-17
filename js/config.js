@@ -208,7 +208,8 @@ export const CFG = {
                       // this backs it off so the deck does not crowd the frame
     maxCard: 560,     // absolute ceiling; the geometry solver usually binds first
     perspective: 1400,// must match #deck-stage perspective in css/deck.css
-    radius: 0.82,     // carousel radius as a multiple of card width
+    radius: 0.90,     // carousel radius as a multiple of card width; six faces
+                      // need at least 0.87 or neighbouring placards intersect
     aspect: 0.63,     // card height / card width
     togScale: 0.0165, // toggle text size as a fraction of stage width
     togMin: 13, togMax: 21,
@@ -279,7 +280,7 @@ export const CFG = {
     { at: 'MOUNT',   t: '  pelagic docked, rail live ....... ok' },
     { at: 'PLACARD', t: '  identity block mounted .......... ok' },
     { at: 'DECK',    t: '  desk surface raked .............. ok' },
-    { at: 'PRINT',   t: '  5 placards printed .............. ok' },
+    { at: 'PRINT',   t: '  6 placards printed .............. ok' },
     { at: 'LIVE',    t: '  init_home complete .............. ok' }
   ],
 
@@ -408,10 +409,14 @@ export const CFG = {
           blurb: 'Coverage console for the graduate-program search — '
                + 'program tracking across states and deadlines. Under construction: '
                + 'layout and data model still moving.' }
-      ] }
+      ] },
+
+    /* Sixth face. The list itself is data/videos.json — edit that, not this. */
+    { label: 'Videos', kind: 'app', app: 'videos', blurb: 'Video list' }
   ],
 
-  /* Tool tiles, right of the four deck cards. Not deck faces: a click docks
+  /* Tool tiles, in the drawer under the deck cards. The drawer is closed on every
+     load; the arrow at the end of the card row opens it. Not deck faces: a click docks
      the deck and mounts the app (js/apps/<id>.js) in the main area. Data lives
      in data/ and is edited in the repo — see docs/apps.md. The id doubles as
      the URL hash, so nathanherling.com/#calendar opens straight to it. */

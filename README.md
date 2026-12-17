@@ -6,7 +6,7 @@ Static front end. No framework, no runtime dependency, no server. Open
 The splash and desk fetch nothing at runtime: the signature vectors, the spark
 cue and the two font families are all compiled into the page, so there is no
 request to fail on a `file://` origin. The one exception is the tools (Calendar,
-Link Dock, Gallery, Week, and the Periodic page they launch), which read their JSON from `data/` — over HTTP that is fetched fresh,
+Link Dock, Gallery, Week, and the Periodic page they launch) and the Videos face, which read their JSON from `data/` — over HTTP that is fetched fresh,
 from disk they offer a file picker instead. See `docs/apps.md`. Serving it over
 HTTP:
 
@@ -26,7 +26,7 @@ under `js/`, `assets/data/`, `assets/audio/` or `assets/fonts/`.
     js/apps/            tool apps: calendar, linkdock, shared ui kit, registry
     periodic/           periodic table mini-site; tile T5 opens it in a new tab
     js/site.js          GENERATED — the classic bundle index.html loads
-    data/               JSON the tools read: links.json, gallery.json, planner.json
+    data/               JSON the tools read: links.json, gallery.json, planner.json, videos.json
     js/sigdata.js       GENERATED — signature.json, compiled in
     js/sfxdata.js       GENERATED — spark cue, compiled in (fallback)
     docs/               stage A spec, the reference tables it locks in, apps.md
@@ -50,7 +50,7 @@ under `js/`, `assets/data/`, `assets/audio/` or `assets/fonts/`.
 | 1 | statistical band, power module, url and entry button — all present at load; the press cuts the signature in pen order, holds it, then wipes | `splash.js` + `power.js`, untimed |
 | 2 | horizontal wipe, shell revealed, init command types itself | `shell.js` |
 | 3 | shell docks to the rail, PELAGIC lights in its slot, placard lights, deck rakes up and prints | `main.js` beat loop |
-| 4 | live desk: rail, top panel (4 deck cards + tool tiles), rotating deck | `deck.js` |
+| 4 | live desk: rail, top panel (6 deck cards + a tool drawer, closed on load), rotating deck | `deck.js` |
 | 5 | face or tool-tile click minimises the deck into rail slot L4 and opens the panel / tool | `deck.js`, `apps/` |
 
 Acts 2 and 3 run as one continuous timeline off a single `t0`.
@@ -78,6 +78,7 @@ Acts 2 and 3 run as one continuous timeline off a single `t0`.
 | `apps/gallery.js` | T3 — image viewer over `data/gallery.json`, albums in `assets/gallery/` |
 | `apps/planner.js` | T4 — weekly class planner over `data/planner.json` |
 | `apps/websites.js` | deck face 05 — cards for sites I've designed, led by each site's social card |
+| `apps/videos.js` | deck face 06 — video list over `data/videos.json`, YouTube player loaded on play |
 | `apps/courses.js` | shared course catalog: validation, time parsing, clash check, course card |
 | `apps/ui.js` | shared by the tools: element builder, status bar, JSON loader |
 | `periodic/` | T5 — periodic table mini-site, own page, opened in a new tab (`newTab` tile) |
@@ -113,7 +114,7 @@ Everything lives in `js/config.js`.
 - `CFG.urlEtch` — pulse depth, heat-ramp length, carve intensity and ember
   colours for the etched url. `heatMin`/`heatSpread` set how long a spot smoulders before it
   pops; `ember` is the spark colour ladder.
-- `CFG.panels` — the four deck faces.
+- `CFG.panels` — the six deck faces.
 - `CFG.tools` — the tool tiles; `id` is also the URL hash (`#calendar`).
 - `CFG.beam` — beam palette for the placard and embers, a key of `LASER`.
 

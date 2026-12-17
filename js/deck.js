@@ -1,11 +1,11 @@
 // ============ THE DECK ============
-// 4 placards on a carousel, 90 deg apart. Three ways to drive it, all live at
+// One placard per CFG.panels entry, evenly spaced on a carousel. Three ways to drive it, all live at
 // once: drag to spin, prev/next to step, or click a top-panel card to swing
 // that face flush to camera. Clicking a face minimises the rig into rail slot
 // L4 and opens the panel in the main area.
 //
-// Tool tiles (CFG.tools) sit to the right of the four cards. They are not deck
-// faces: a click docks the deck the same way and mounts the tool's app in the
+// Tool tiles (CFG.tools) sit in a drawer under the card row, closed on every load
+// and opened by the arrow at the end of the row. They are not deck faces: a click docks the deck the same way and mounts the tool's app in the
 // main area (js/apps/). The open tool is mirrored in the URL hash (#calendar).
 
 import { CFG, easeIO, clamp01 } from './config.js';
@@ -21,6 +21,7 @@ const pad = n => String(n + 1).padStart(2, '0');
 
 let stage = null, deck = null, printer = null, top = null, view = null, toggles = null;
 let cards = [], placards = [], toolCards = [];
+let drawer = null, drawerBtn = null;
 let ang = 0, vel = 0, target = null, snapping = false;
 let dragging = false, moved = 0, lastX = 0, lastT = 0;
 let expanded = 0, live = false, mini = false, openIdx = -1, openTool = null;
@@ -51,6 +52,8 @@ const GLYPH = {
           + '<ellipse cx="8" cy="8" rx="6.5" ry="2.6" transform="rotate(60 8 8)"/><ellipse cx="8" cy="8" rx="6.5" ry="2.6" transform="rotate(-60 8 8)"/></svg>',
   globe:    '<svg class="g" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">'
           + '<circle cx="8" cy="8" r="6.5"/><ellipse cx="8" cy="8" rx="2.8" ry="6.5"/><path d="M1.5 8h13M2.6 4.6h10.8M2.6 11.4h10.8"/></svg>',
+  chev:     '<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">'
+          + '<path d="M2.5 5.5L8 11l5.5-5.5"/></svg>',
   ext:      '<svg class="x" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">'
           + '<path d="M4 1.5H1.5v7h7V6M6 1.5h2.5V4M8.5 1.5L4.5 5.5"/></svg>',
 };
@@ -58,6 +61,10 @@ const GLYPH = {
 export function init() {
   stage = $('#deck-stage'); deck = $('#deck'); printer = $('#printer');
   top = $('#top'); view = $('#view'); toggles = $('#toggles');
+
+  const row = document.createElement('div');
+  row.className = 'top-row';
+  top.appendChild(row);
 
   CFG.panels.forEach((p, i) => {
     const c = document.createElement('div');
@@ -84,23 +91,33 @@ export function init() {
     b.addEventListener('dblclick', ev => { ev.preventDefault(); if (live) { speak(i); open(i); } });
     b.addEventListener('mouseenter', () => { if (live && !mini) swingTo(i); });
     b.addEventListener('focus', () => { if (live && !mini) swingTo(i); });
-    top.appendChild(b); cards.push(b);
+    row.appendChild(b); cards.push(b);
   });
 
   top.style.setProperty('--cards', N());
 
-  /* ---- tool tiles ---- */
+  /* ---- tool tiles: the drawer and its arrow ---- */
   const T = CFG.tools || [];
   top.style.setProperty('--tools', T.length);
   if (T.length) {
-    const sep = document.createElement('span');
-    sep.className = 'top-sep'; sep.setAttribute('aria-hidden', 'true');
-    top.appendChild(sep);
+    drawerBtn = document.createElement('button');
+    drawerBtn.className = 'card tools-btn'; drawerBtn.type = 'button';
+    drawerBtn.setAttribute('aria-controls', 'top-tools');
+    drawerBtn.innerHTML = '<span class="n">Tools</span>' + GLYPH.chev;
+    drawerBtn.addEventListener('click', () => {
+      if (!live) return;
+      setDrawer(!drawer.classList.contains('open')); audio.snap();
+    });
+    row.appendChild(drawerBtn);
+    drawer = document.createElement('div');
+    drawer.id = 'top-tools'; drawer.setAttribute('role', 'group'); drawer.setAttribute('aria-label', 'Tools');
+    top.appendChild(drawer);
+    setDrawer(false);
   }
   T.forEach((t, i) => {
     const b = document.createElement('button');
     b.className = 'card tool'; b.type = 'button'; b.dataset.tool = t.id;
-    b.title = t.blurb;
+    b.title = t.blurb; b.style.setProperty('--i', i);
     b.innerHTML = '<span class="n">T' + (i + 1) + (t.newTab ? GLYPH.ext : '') + '</span>'
                 + '<span class="l">' + (GLYPH[t.glyph] || '') + '<span>' + t.label + '</span></span>'
                 + '<span class="b">' + t.blurb + '</span>';
@@ -112,7 +129,7 @@ export function init() {
     } else {
       b.addEventListener('click', () => { if (live) openToolById(t.id); });
     }
-    top.appendChild(b); toolCards.push(b);
+    drawer.appendChild(b); toolCards.push(b);
   });
 
   /* ---- grab ---- */
@@ -155,6 +172,17 @@ export function init() {
 
   layout.onResize(place);
   place();
+}
+
+/* The drawer opens downward and takes its height from the main area; the observer
+   on #main (main.js) keeps the deck and its controls placed while it moves. */
+function setDrawer(on) {
+  if (!drawer) return;
+  if (!on && drawer.contains(document.activeElement)) drawerBtn.focus();
+  drawer.classList.toggle('open', on);
+  drawerBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
+  const label = (on ? 'Hide' : 'Show') + ' tools';
+  drawerBtn.setAttribute('aria-label', label); drawerBtn.title = label;
 }
 
 /* ---- geometry ---- */
@@ -386,6 +414,8 @@ export const hasTool = id => (appPanel(id) >= 0 && tools.has(id))
 
 function markTools() {
   toolCards.forEach(b => b.setAttribute('aria-current', b.dataset.tool === openTool ? 'true' : 'false'));
+  // with the drawer shut, the arrow is what shows that a tool is open
+  if (drawerBtn) drawerBtn.classList.toggle('active', !!openTool);
 }
 
 function close() {
@@ -476,7 +506,7 @@ export function reset() {
   placeRetry = 0;
   const dockSlot = layout.slot('L4');
   if (dockSlot) dockSlot.classList.remove('filled');
-  clearView(); markTools(); setHash('');
+  clearView(); markTools(); setHash(''); setDrawer(false);
   toggles.classList.remove('on');
   printer.classList.remove('on');
   placards.forEach(c => { c.classList.remove('printed', 'face'); c.tabIndex = -1; });

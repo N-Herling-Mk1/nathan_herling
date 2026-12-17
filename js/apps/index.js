@@ -1,5 +1,5 @@
 // ============ TOOL REGISTRY ============
-// Tools are the tiles to the right of the four deck cards. Each one is a module
+// Tools are the tiles in the drawer under the deck cards. Each one is a module
 // with mount(root) -> destroy(). The tile list itself (label, blurb, order)
 // lives in CFG.tools; this file only maps an id to its code.
 
@@ -8,8 +8,9 @@ import * as linkdock from './linkdock.js';
 import * as gallery  from './gallery.js';
 import * as planner  from './planner.js';
 import * as websites from './websites.js';
+import * as videos   from './videos.js';
 
-const REGISTRY = { calendar, linkdock, gallery, planner, websites };
+const REGISTRY = { calendar, linkdock, gallery, planner, websites, videos };
 
 let teardown = null;
 

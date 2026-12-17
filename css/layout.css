@@ -13,7 +13,7 @@
 #desk{position:fixed;inset:0;z-index:10;
   display:grid;gap:var(--gap);padding:var(--gap);
   grid-template-columns:var(--rail) minmax(0,1fr);
-  grid-template-rows:var(--toph) minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr);
   opacity:0;pointer-events:none}
 #desk.on{opacity:1;pointer-events:auto}
 
@@ -64,8 +64,11 @@
 #slot-dock.filled .dock-hint{opacity:0}
 
 /* ---- top panel ---- */
-#top{grid-area:1 / 2 / 2 / 3;display:grid;gap:var(--gap);min-width:0;
-  grid-template-columns:repeat(var(--cards,4), minmax(0,1fr))}
+/* a row of deck cards ending in the drawer arrow, and the tool drawer under it
+   (tile and drawer styles are in css/apps.css) */
+#top{grid-area:1 / 2 / 2 / 3;min-width:0}
+.top-row{display:grid;gap:var(--gap);height:var(--toph);
+  grid-template-columns:repeat(var(--cards,4), minmax(0,1fr)) auto}
 
 .card{position:relative;text-align:left;padding:11px 13px;min-width:0;
   border:1px solid var(--line-soft);background:rgba(7,13,20,.62);
@@ -81,6 +84,8 @@
 #top .card:nth-child(3){transition-delay:.14s}
 #top .card:nth-child(4){transition-delay:.21s}
 #top .card:nth-child(5){transition-delay:.28s}
+#top .card:nth-child(6){transition-delay:.35s}
+#top .card:nth-child(7){transition-delay:.42s}
 
 .card .n{font-size:8.5px;letter-spacing:.3em;color:var(--ink-faint)}
 .card .l{font-family:var(--display);font-weight:700;font-size:13px;
@@ -107,7 +112,7 @@
 
 @media (max-width:860px){
   #desk{grid-template-columns:minmax(0,1fr);
-        grid-template-rows:var(--toph) minmax(0,1fr) auto}
+        grid-template-rows:auto minmax(0,1fr) auto}
   #rail{grid-area:3 / 1 / 4 / 2;grid-template-rows:none;
         grid-template-columns:repeat(var(--cards,4),minmax(0,1fr));height:132px}
   #top{grid-area:1 / 1 / 2 / 2}

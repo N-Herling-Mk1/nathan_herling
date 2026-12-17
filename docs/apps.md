@@ -1,7 +1,8 @@
-# Tools — Calendar, Link Dock, Gallery, Week, Periodic (+ the Websites deck face)
+# Tools — Calendar, Link Dock, Gallery, Week, Periodic (+ the Websites and Videos deck faces)
 
-Tool tiles sit to the right of the four deck cards (T1–T4). They are not deck
-faces: clicking one docks the deck into rail slot L4, exactly like opening a
+Tool tiles (T1–T5) sit in a drawer under the deck cards. The drawer is closed on
+every load; the **TOOLS** arrow at the end of the card row opens and closes it, and
+the arrow lights amber while a tool is open. Tiles are not deck faces: clicking one docks the deck into rail slot L4, exactly like opening a
 face, and mounts the tool's app in the main area. Close / Esc unmounts it.
 
 | tile | id | code | data |
@@ -249,3 +250,30 @@ name, tag, address, a line on what it is, and **OPEN ↗** / **COPY LINK** (and
 - Adding a site: drop its card in `assets/sites/<id>.jpg` (1200x630), add an
   object to `sites`, rebuild `js/site.js`, bump the `?v=` stamp in `index.html`.
 - Deep link: `nathanherling.com/#websites`.
+
+## Videos — deck face 06, `data/videos.json`
+
+A screen with the list beside it. Pick a row to put it on the screen, press play to
+watch in place; **YOUTUBE ↗** opens it there and **COPY LINK** copies the address.
+
+```json
+{
+  "updated": "2026-12-16",
+  "videos": [
+    { "url": "https://www.youtube.com/watch?v=QqcLRZdVBIg",
+      "title": "…", "channel": "…", "channelUrl": "https://www.youtube.com/@…", "note": "" }
+  ]
+}
+```
+
+- **Adding one:** add an object to `videos`, commit, push. No rebuild. Order in the
+  file is order on the page. Only `url` and `title` are needed; `note` shows under the
+  title, `thumb` overrides YouTube's thumbnail with an image path in the repo.
+- Any YouTube address works (`watch?v=`, `youtu.be/`, `/shorts/`, `/live/`, `/embed/`).
+  An entry that is not one is skipped and named in the status line.
+- `tools/build.sh` also compiles the file into `js/site.js`. That copy shows only when
+  the page is opened from disk or the fetch fails, so it can lag until the next rebuild.
+- YouTube is contacted only once the panel is opened (thumbnails); the player
+  (`youtube-nocookie.com`) loads only on play. From `file://` YouTube refuses embeds, so
+  play opens a new tab.
+- Deep link: `nathanherling.com/#videos`.

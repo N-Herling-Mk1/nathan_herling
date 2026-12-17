@@ -228,10 +228,14 @@ async function start() {
      watch the panel itself rather than trying to guess when it is ready. */
   const mainEl = $('#main');
   if (mainEl && window.ResizeObserver) {
-    let seen = 0;
+    // Height counts too: opening the tool drawer shortens the main area.
+    let seenW = 0, seenH = 0;
     new ResizeObserver(() => {
-      const w = mainEl.offsetWidth;
-      if (w > 40 && w !== seen) { seen = w; deck.place(); shell.place(layout.rect('L2')); }
+      const w = mainEl.offsetWidth, hgt = mainEl.offsetHeight;
+      if (w > 40 && (w !== seenW || hgt !== seenH)) {
+        seenW = w; seenH = hgt;
+        layout.placeOverlay(); deck.place(); shell.place(layout.rect('L2'));
+      }
     }).observe(mainEl);
   }
   addEventListener('load', () => { deck.place(); shell.place(layout.rect('L2')); });
